@@ -31,7 +31,11 @@ deployer/
 
 ## Development
 
-Needs Helm 4, Python 3 with PyYAML (for the render checks), and Docker.
+Needs Helm 4, Python 3 with PyYAML (for the render checks), and Docker. Helm 4 downloads a chart dependency only from a repo it knows, so add the Spacelift Helm repo once before `make test`:
+
+```shell
+helm repo add spacelift https://downloads.spacelift.io/helm
+```
 
 ```shell
 make test     # helm lint, render the chart with and without a license and check it
