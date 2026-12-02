@@ -22,6 +22,20 @@ env:
   DEPLOYER_IMAGE: spacelift-mp-deployer:ci
 
 jobs:
+  # The one check that main requires: add a new job to `needs` instead of to
+  # the branch protection. A job skipped by its `if` (verify on a fork PR)
+  # counts as passed.
+  all-required-pr-checks-succeeded:
+    name: All required PR checks succeeded
+    runs-on: ubuntu-latest
+    needs:
+      - test
+      - verify
+    if: always()
+    steps:
+      - name: Verify all jobs succeeded or were skipped
+        run: jq -e 'all(.[]; . == "success" or . == "skipped")' <<< '${{ toJSON(needs.*.result) }}'
+
   test:
     name: Lint and render the chart
     runs-on: ubuntu-latest
