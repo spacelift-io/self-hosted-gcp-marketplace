@@ -5,13 +5,14 @@
   "dependencyDashboard": {
     "enabled": false
   },
+  "reviewers": ["team:self-hosted"],
   "packageRules": [
     {
       "matchManagers": ["github-actions"],
       "groupName": "GitHub Action versions"
     },
     {
-      "description": "One PR per Self-Hosted release: the chart dependency, Chart.lock and the listing version move together. Merged by Renovate once the PR checks pass.",
+      "description": "One PR per Self-Hosted release: the chart dependency, Chart.lock and the listing version move together. Reviewers are requested right away; GitHub auto-merge merges the PR after an approval and the required checks.",
       "matchDepNames": ["spacelift-self-hosted"],
       "groupName": "Spacelift Self-Hosted",
       "versioning": "semver",
@@ -20,7 +21,7 @@
       "semanticCommitType": "feat",
       "semanticCommitScope": "release",
       "automerge": true,
-      "platformAutomerge": false
+      "assignAutomerge": true
     },
     {
       "description": "Google's Marketplace tools on gcr.io need a Google login to look up, so they are updated by hand",

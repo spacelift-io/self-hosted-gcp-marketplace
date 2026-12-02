@@ -54,7 +54,7 @@ Pulling the base image and `mpdev` from `gcr.io` needs a Google login: `gcloud a
 
 Every pull request runs `make test`. When the repo has a Google login set up for GitHub Actions (the `GCP_WORKLOAD_IDENTITY_PROVIDER` and `GCP_SERVICE_ACCOUNT` variables, for Workload Identity Federation), it also runs `make build` and `make verify-kind`.
 
-[Renovate](https://docs.renovatebot.com/) (`.github/renovate.json`, run by `.github/workflows/renovate.yaml`) opens a pull request when a new `spacelift-self-hosted` chart is released. The pull request moves the chart dependency, `Chart.lock`, `version` and `appVersion` to the new Self-Hosted version, and Renovate merges it once the checks pass. It also keeps the GitHub Actions up to date. Google's images on `gcr.io/cloud-marketplace-tools` are updated by hand.
+[Renovate](https://docs.renovatebot.com/) (`.github/renovate.json`, run by `.github/workflows/renovate.yaml`) opens a pull request when a new `spacelift-self-hosted` chart is released. The pull request moves the chart dependency, `Chart.lock`, `version` and `appVersion` to the new Self-Hosted version, and requests a review from the `self-hosted` team. Once someone approves it, GitHub auto-merge merges it after the required checks pass. It also keeps the GitHub Actions up to date. Google's images on `gcr.io/cloud-marketplace-tools` are updated by hand.
 
 ## Versions
 
