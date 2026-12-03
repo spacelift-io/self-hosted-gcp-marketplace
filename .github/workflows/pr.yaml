@@ -1,0 +1,114 @@
+name: PR checks
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  HELM_VERSION: v4.3.2
+  DEPLOYER_IMAGE: spacelift-mp-deployer:ci
+
+jobs:
+  # The one check that main requires: add a new job to `needs` instead of to
+  # the branch protection. A job skipped by its `if` (verify on a fork PR)
+  # counts as passed.
+  all-required-pr-checks-succeeded:
+    name: All required PR checks succeeded
+    runs-on: ubuntu-latest
+    needs:
+      - test
+      - verify
+    if: always()
+    steps:
+      - name: Verify all jobs succeeded or were skipped
+        run: jq -e 'all(.[]; . == "success" or . == "skipped")' <<< '${{ toJSON(needs.*.result) }}'
+
+  test:
+    name: Lint and render the chart
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository code
+        uses: actions/checkout@v7
+
+      - name: Install Helm
+        uses: azure/setup-helm@v5
+        with:
+          version: ${{ env.HELM_VERSION }}
+
+      - name: Install Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Install PyYAML
+        run: pip install PyYAML
+
+      # Helm 4 downloads a chart dependency only from a repo it knows.
+      - name: Add the Spacelift Helm repo
+        run: helm repo add spacelift https://downloads.spacelift.io/helm
+
+      - name: Run the checks
+        run: make test
+
+  verify:
+    name: Build the deployer and run mpdev verify on kind
+    runs-on: ubuntu-latest
+    # The deployer's base image and mpdev come from gcr.io/cloud-marketplace-tools,
+    # which needs a Google login. Runs only when the repo has one set up, and
+    # not for pull requests from forks.
+    if: >-
+      vars.GCP_WORKLOAD_IDENTITY_PROVIDER != '' &&
+      (github.event_name != 'pull_request' ||
+       github.event.pull_request.head.repo.full_name == github.repository)
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Check out repository code
+        uses: actions/checkout@v7
+
+      - name: Log in to Google Cloud
+        id: auth
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+          token_format: access_token
+
+      - name: Log in to gcr.io
+        uses: docker/login-action@v4
+        with:
+          registry: gcr.io
+          username: oauth2accesstoken
+          password: ${{ steps.auth.outputs.access_token }}
+
+      - name: Install kind
+        uses: helm/kind-action@v1
+        with:
+          install_only: true
+
+      - name: Build the deployer image
+        run: make build
+
+      - name: Run mpdev verify
+        env:
+          LOGS_DIR: ${{ runner.temp }}/mpdev-logs
+        run: make verify-kind
+
+      - name: Upload the mpdev logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: mpdev-logs
+          path: ${{ runner.temp }}/mpdev-logs
+          if-no-files-found: ignore
