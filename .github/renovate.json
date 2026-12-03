@@ -8,8 +8,12 @@
   "reviewers": ["team:self-hosted"],
   "packageRules": [
     {
+      "description": "One PR for all GitHub Action bumps. Merged the same way as the Self-Hosted bumps below.",
       "matchManagers": ["github-actions"],
-      "groupName": "GitHub Action versions"
+      "groupName": "GitHub Action versions",
+      "automerge": true,
+      "platformAutomerge": true,
+      "assignAutomerge": true
     },
     {
       "description": "One PR per Self-Hosted release: the chart dependency, Chart.lock and the listing version move together. Reviewers are requested right away; GitHub auto-merge merges the PR after an approval and the required checks.",
@@ -21,6 +25,7 @@
       "semanticCommitType": "feat",
       "semanticCommitScope": "release",
       "automerge": true,
+      "platformAutomerge": true,
       "assignAutomerge": true
     },
     {
