@@ -20,14 +20,16 @@ image="${1:?usage: $0 <local deployer image>}"
 
 CLUSTER="${CLUSTER:-mp-verify}"
 REGISTRY_PORT="${REGISTRY_PORT:-5056}"
-KIND_NODE_IMAGE="${KIND_NODE_IMAGE:-kindest/node:v1.35.0}"
+# Empty: the node image that this kind version is built for, pinned by digest.
+KIND_NODE_IMAGE="${KIND_NODE_IMAGE:-}"
 MPDEV_IMAGE="${MPDEV_IMAGE:-gcr.io/cloud-marketplace-tools/k8s/dev@sha256:08be7a43a2d06d8991a7b1f0148cc4fcc386d92045b39fbb57511cead39ccca4}"
 # Google's Application CRD, pinned to the last commit that changed it.
 APP_CRD_URL="${APP_CRD_URL:-https://raw.githubusercontent.com/GoogleCloudPlatform/marketplace-k8s-app-tools/7d32ea003d04d571f026a0b23c84fd5166586f53/crd/app-crd.yaml}"
 # Keep the cluster after the run. The script doesn't touch ~/.kube/config;
 # `kind export kubeconfig --name <cluster>` adds the cluster there.
 KEEP_CLUSTER="${KEEP_CLUSTER:-false}"
-# Where mpdev writes its logs (the deployer's and the tester's).
+# Where mpdev writes its logs (the deployer's and the tester's). When the run
+# fails, the logs of every pod in the cluster go to ${LOGS_DIR}/kind.
 LOGS_DIR="${LOGS_DIR:-}"
 
 registry="${CLUSTER}-registry"
@@ -35,6 +37,11 @@ registry_name="mp-registry.local"
 work="$(mktemp -d)"
 
 cleanup() {
+  local status=$?
+  if [[ "${status}" != 0 && -n "${LOGS_DIR}" ]]; then
+    echo "--- Export the cluster logs to ${LOGS_DIR}/kind"
+    kind export logs "${LOGS_DIR}/kind" --name "${CLUSTER}" >/dev/null 2>&1 || true
+  fi
   if [[ "${KEEP_CLUSTER}" != "true" ]]; then
     kind delete cluster --name "${CLUSTER}" --kubeconfig "${work}/kubeconfig" >/dev/null 2>&1 || true
     docker rm -f "${registry}" >/dev/null 2>&1 || true
@@ -52,8 +59,8 @@ containerdConfigPatches:
     [plugins."io.containerd.grpc.v1.cri".registry]
       config_path = "/etc/containerd/certs.d"
 EOF
-kind create cluster --name "${CLUSTER}" --image "${KIND_NODE_IMAGE}" --config "${work}/kind.yaml" \
-  --kubeconfig "${work}/kubeconfig" --wait 120s
+kind create cluster --name "${CLUSTER}" ${KIND_NODE_IMAGE:+--image "${KIND_NODE_IMAGE}"} \
+  --config "${work}/kind.yaml" --kubeconfig "${work}/kubeconfig" --wait 120s
 
 echo "--- Start the local registry and point ${registry_name} at it"
 docker run -d --restart=always --name "${registry}" -p "127.0.0.1:${REGISTRY_PORT}:5000" --network kind registry:2 >/dev/null

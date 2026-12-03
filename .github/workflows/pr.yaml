@@ -16,9 +16,6 @@ permissions:
 
 env:
   HELM_VERSION: v4.3.2
-  PYYAML_VERSION: 6.0.4
-  KIND_VERSION: v0.31.0
-  KIND_SHA256: eb244cbafcc157dff60cf68693c14c9a75c4e6e6fedaf9cd71c58117cb93e3fa
   DEPLOYER_IMAGE: spacelift-mp-deployer:ci
 
 jobs:
@@ -54,7 +51,7 @@ jobs:
           python-version: "3.13"
 
       - name: Install PyYAML
-        run: pip install "PyYAML==${PYYAML_VERSION}"
+        run: pip install PyYAML
 
       # Helm 4 downloads a chart dependency only from a repo it knows.
       - name: Add the Spacelift Helm repo
@@ -96,11 +93,9 @@ jobs:
           password: ${{ steps.auth.outputs.access_token }}
 
       - name: Install kind
-        run: |
-          curl -fsSL -o /tmp/kind "https://kind.sigs.k8s.io/dl/${KIND_VERSION}/kind-linux-amd64"
-          echo "${KIND_SHA256}  /tmp/kind" | sha256sum -c -
-          sudo install -m 0755 /tmp/kind /usr/local/bin/kind
-          kind version
+        uses: helm/kind-action@v1
+        with:
+          install_only: true
 
       - name: Build the deployer image
         run: make build
