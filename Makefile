@@ -18,10 +18,8 @@ BUILD    := build
 
 test: lint template
 
-# The second line is temporary, see the script.
 deps:
 	helm dependency build $(CHART)
-	$(PYTHON) deployer/hack/allow-global-in-chart-schema.py $(CHART)/charts/spacelift-self-hosted-*.tgz
 
 # The flags deploy.sh adds to the form: fullnameOverride is the install name,
 # and installSpacelift is false without a license.
