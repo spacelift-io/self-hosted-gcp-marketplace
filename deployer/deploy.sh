@@ -12,16 +12,22 @@
 #   3. helm upgrade --install;
 #   4. make the Application own every object of the release, and Helm's
 #      release Secrets, so deleting the app removes everything;
-#   5. mark the Application as ready and remove the deployer's service account.
+#   5. wait for Spacelift's pods to start;
+#   6. mark the Application as ready and remove the deployer's service account.
 #
 # DEPLOY_MODE=test (set by deploy_with_tests.sh) also waits for the app to be
-# ready and runs the tester (start_tester.sh) before step 5 removes the
+# ready and runs the tester (start_tester.sh) before step 6 removes the
 # service account the tester runs under.
 
 set -euo pipefail
 
 CHART_DIR=/data/chart/spacelift-mp
 DEPLOY_MODE="${DEPLOY_MODE:-install}"
+# The longest wait for each Deployment of the release to start. A new GKE
+# Autopilot cluster first has to add nodes for the pods. The wait stops
+# earlier when the Deployment passes its progress deadline (10 minutes by
+# default).
+ROLLOUT_TIMEOUT="${ROLLOUT_TIMEOUT:-15m}"
 
 NAME="$(/bin/print_config.py --xtype NAME --values_mode raw)"
 NAMESPACE="$(/bin/print_config.py --xtype NAMESPACE --values_mode raw)"
@@ -44,6 +50,32 @@ set_owner() {
   } | grep -v '^application\.app\.k8s\.io/' | while read -r object; do
     kubectl patch "${object}" --namespace "${NAMESPACE}" --type merge --patch "${owner_patch}" >/dev/null
     echo "  owned by the Application: ${object}"
+  done
+}
+
+# Waits until every Deployment of the release has all its pods ready. Without
+# this, an install whose pods never start (a wrong registry password, a missing
+# database grant, a service account without Workload Identity) still ends as
+# "Success". On a timeout it prints why the pods are not running, so the
+# reason is in the deployer's log.
+wait_for_rollout() {
+  local deployment
+  for deployment in $(helm get manifest "${NAME}" --namespace "${NAMESPACE}" \
+    | kubectl get --namespace "${NAMESPACE}" --filename - --output name | grep '^deployment\.apps/' || true); do
+    echo "Waiting for ${deployment} (up to ${ROLLOUT_TIMEOUT})"
+    if ! kubectl rollout status "${deployment}" --namespace "${NAMESPACE}" --timeout "${ROLLOUT_TIMEOUT}"; then
+      echo "ERROR: ${deployment} did not start. Containers that are not running:" >&2
+      kubectl get pods --namespace "${NAMESPACE}" --output json | python3 -c '
+import json, sys
+for pod in json.load(sys.stdin)["items"]:
+    statuses = pod["status"].get("initContainerStatuses", []) + pod["status"].get("containerStatuses", [])
+    for status in statuses:
+        waiting = status.get("state", {}).get("waiting")
+        if waiting:
+            print("  {} {}: {} {}".format(pod["metadata"]["name"], status["name"], waiting.get("reason", ""), waiting.get("message", "")))
+' >&2 || true
+      return 1
+    fi
   done
 }
 
@@ -115,6 +147,9 @@ rm -rf "${work_dir}"
 
 STEP="set the owner of the release objects"
 set_owner
+
+STEP="wait for Spacelift to start"
+wait_for_rollout
 
 STEP="mark the Application as ready"
 patch_assembly_phase.sh --status="Success"
