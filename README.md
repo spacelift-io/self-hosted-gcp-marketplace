@@ -14,8 +14,6 @@ Spacelift Self-Hosted on Marketplace is "bring your own license": you get a lice
 
 The deployer makes the Application the owner of every object of the install, so deleting the app in the GKE console removes everything. This also covers what a failed install leaves behind. Objects created by a later `helm upgrade` run by hand don't get the owner yet.
 
-Without a license, the deployer installs only a placeholder: the Application resource and a ConfigMap.
-
 ## Layout
 
 ```

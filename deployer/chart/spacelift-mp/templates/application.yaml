@@ -36,8 +36,8 @@ spec:
       {{- end }}
     {{- if not .Values.installSpacelift }}
     notes: >-
-      No Spacelift license was given, so only a placeholder is installed.
-      To install Spacelift, delete this app and deploy it again with a license.
+      Spacelift is not installed: the license field was empty. To install
+      Spacelift, delete this app and deploy it again with your license.
     {{- end }}
   # The spacelift-self-hosted chart labels each part with its own instance
   # name: <name>, <name>-drain, <name>-vcs-gateway.
