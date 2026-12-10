@@ -1,7 +1,5 @@
 # Spacelift Self-Hosted on Google Cloud Marketplace: user guide
 
-<!-- DRAFT. TODO comments mark what is not checked yet. Remove them before the PR is ready. -->
-
 - [Overview](#overview)
 - [One-time setup](#one-time-setup)
 - [Installation](#installation)
@@ -16,9 +14,9 @@
 
 [Spacelift](https://spacelift.io) is an infrastructure orchestration platform for Terraform, OpenTofu, Pulumi, CloudFormation, Kubernetes and Ansible. Spacelift Self-Hosted is the edition that runs in your own cloud account.
 
-This listing installs Spacelift Self-Hosted into a GKE cluster in your Google Cloud project: [Spacelift Self-Hosted on Google Cloud Marketplace](https://console.cloud.google.com/marketplace/product/spacelift-public/spacelift-gcp-kubernetes-byol). <!-- TODO: check the listing URL once it is published -->
+This listing installs Spacelift Self-Hosted into a GKE cluster in your Google Cloud project: [Spacelift Self-Hosted on Google Cloud Marketplace](https://console.cloud.google.com/marketplace/product/spacelift-public/spacelift-gcp-kubernetes-byol).
 
-**Bring your own license.** The listing is free on Marketplace. You buy the license from Spacelift, and with it you get the credentials for the Spacelift container registry. To get a license, contact [Spacelift](https://spacelift.io/contact). <!-- TODO: license acquisition URL from the Pricing setup -->
+**Bring your own license.** The listing is free on Marketplace. You buy the license from Spacelift, and with it you get the credentials for the Spacelift container registry. To get a license, contact [Spacelift](https://spacelift.io/contact).
 
 ### What gets deployed
 
@@ -56,7 +54,7 @@ You can install the app in two ways: from the Marketplace page in the Google Clo
 
 ### Step 1: Generate the encryption key
 
-Spacelift encrypts sensitive data in the database with an RSA key. Generate one as described in [RSA encryption](https://docs.spacelift.io/self-hosted/latest/installing-spacelift/reference-architecture/reference/encryption#rsa), and keep its base64-encoded value. <!-- TODO: check the docs URL -->
+Spacelift encrypts sensitive data in the database with an RSA key. Generate one as described in [RSA encryption](https://docs.spacelift.io/self-hosted/latest/installing-spacelift/reference-architecture/reference/encryption#rsa), and keep its base64-encoded value.
 
 Store the key safely. Without it, the data in the database can't be read, also after a restore from a backup.
 
@@ -111,7 +109,7 @@ Decide the domain before the first `apply`: the module uses it in the CORS setti
 
 Good to know before you run it:
 
-- The module enables these Google APIs in the project and leaves them on after `tofu destroy`: Cloud SQL Admin, Cloud SQL, Service Networking, Kubernetes Engine, Compute Engine, Artifact Registry. It also changes some project-wide settings: read the plan before you apply it. <!-- TODO: list the project-wide settings (audit config) -->
+- The module enables these Google APIs in the project and leaves them on after `tofu destroy`: Cloud SQL Admin, Cloud SQL, Service Networking, Kubernetes Engine, Compute Engine, Artifact Registry. It also turns on Data Access audit logs for Cloud Storage in the whole project, which replaces your existing audit log settings for Cloud Storage and can add logging costs. Read the plan before you apply it.
 - The cluster must reach `oci.spacelift.io` over HTTPS to pull the Spacelift images. Allow it if you limit outbound traffic.
 - To use your own VPC network, set `enable_network = false` and pass `network` and `subnetwork`. The subnetwork needs two secondary ranges, services first and pods second, and must be dual-stack (`stack_type = "IPV4_IPV6"`, `ipv6_access_type = "EXTERNAL"`) for the IPv6 Ingress.
 
@@ -207,8 +205,6 @@ spec:
           ingress: {}
 EOF
 ```
-
-<!-- TODO: check `ingress: {}` on GKE. The GKE test used `ingressClassName: nginx` from the GKE guide; it worked because the app's Ingress has the http01-edit-in-place annotation. -->
 
 ### Step 7: Create the namespace and the service account
 
@@ -308,7 +304,7 @@ To see the Terraform outputs, run `tofu output -json spacelift` in the module's 
 
 ### Option 1: Install from the Google Cloud console
 
-1. Open the listing and click **Get started**, then **Deploy**. <!-- TODO: check the button names in Full Preview -->
+1. Open the listing and click **Get started**, then **Deploy**.
 2. Pick the cluster from step 3 and the namespace `NAMESPACE` from step 2.
 3. For the service account, pick the existing `SERVICE_ACCOUNT` from step 2.
 4. Fill in the other fields from the table above, and click **Deploy**.
@@ -385,8 +381,6 @@ kubectl logs --namespace "$NAMESPACE" job/<app name>-deployer
 
    The app name is `spacelift`, the name of the Helm release.
 
-<!-- TODO: run the command-line install once on GKE (not tested yet) -->
-
 ### After the install
 
 - The pods are ready in about 2 minutes.
@@ -400,13 +394,13 @@ kubectl logs --namespace "$NAMESPACE" job/<app name>-deployer
 1. Open `https://<domain>/admin-login` and sign in with the admin username and password from the install.
 2. Enter the name of your Spacelift account.
 
-Optional: set up [single sign-on](https://docs.spacelift.io/self-hosted/latest/integrations/single-sign-on), so your team signs in with your identity provider. <!-- TODO: check the docs URL -->
+Optional: set up [single sign-on](https://docs.spacelift.io/self-hosted/latest/integrations/single-sign-on), so your team signs in with your identity provider.
 
 Optional, after SSO works: remove the admin login. Set `admin.username` and `admin.password` to empty values with a [Helm upgrade](#upgrade) of the same version. It takes effect after the server restarts.
 
 ### Workers
 
-Spacelift runs your stacks on workers, which you install separately. A stack can't run until a worker pool exists. Install the worker pool controller and a worker pool in the same cluster, in their own namespace, as described in [Deploying to GKE: workers](https://docs.spacelift.io/self-hosted/latest/installing-spacelift/reference-architecture/guides/deploying-to-gke). <!-- TODO: link the exact worker section -->
+Spacelift runs your stacks on workers, which you install separately. A stack can't run until a worker pool exists. Install the worker pool controller and a worker pool in the same cluster, in their own namespace, as described in [Deploying to GKE: Create a worker pool](https://docs.spacelift.io/self-hosted/latest/installing-spacelift/reference-architecture/guides/deploying-to-gke#create-a-worker-pool).
 
 ### TLS
 
@@ -475,8 +469,6 @@ The console has no upgrade button: upgrade from the command line, also if you in
    ```
 
    `--reset-then-reuse-values` keeps the values from the install and takes everything else from the new chart. Don't use `--reuse-values`: it keeps the old chart's defaults, and the upgrade fails when the new chart drops a setting.
-
-<!-- TODO: once the spacelift-mp chart is published to downloads.spacelift.io, replace steps 3-4 and the Scaling command with `helm upgrade <app name> spacelift/spacelift-mp --version <v>` -->
 
 To go back to the previous version, restore the database backup from step 2, then run `helm rollback <app name> --namespace <namespace>`.
 
