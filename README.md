@@ -2,6 +2,8 @@
 
 Google Cloud Marketplace listing for Spacelift Self-Hosted on GKE: the deployer image, the wrapper Helm chart and the install guide.
 
+**Installing Spacelift from Marketplace? See the [user guide](docs/user-guide.md).**
+
 Spacelift Self-Hosted on Marketplace is "bring your own license": you get a license and registry credentials from Spacelift, and the Spacelift images are pulled from `oci.spacelift.io`.
 
 ## How the install works
