@@ -421,6 +421,8 @@ Optional, after SSO works: remove the admin login. Set `admin.username` and `adm
 
 Spacelift runs your stacks on workers, which you install separately. A stack can't run until a worker pool exists. Install the worker pool controller and a worker pool in the same cluster, in their own namespace, as described in [Deploying to GKE: Create a worker pool](https://docs.spacelift.io/self-hosted/latest/installing-spacelift/reference-architecture/guides/deploying-to-gke#create-a-worker-pool).
 
+In the `WorkerPool` resource, set `spec.pollCommsURL: https://<domain>`. Without it, the workers connect to Spacelift SaaS, get `401 unauthorized`, and no run starts.
+
 ### TLS
 
 The certificate comes from the ClusterIssuer named in the install and renews by itself.
