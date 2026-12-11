@@ -99,7 +99,7 @@ module "spacelift" {
   database_version = "POSTGRES_17"
   database_tier    = "db-custom-2-7680"
 
-  # Spacelift runs in this namespace, under this service account (step 7).
+  # Spacelift runs in this namespace, under this service account (step 6).
   k8s_namespace            = "${NAMESPACE}"
   app_service_account_name = "${SERVICE_ACCOUNT}"
 
@@ -177,14 +177,27 @@ GRANT ALL ON SCHEMA public TO "<database user>";
 
 You can also run the same statements with [`cloud-sql-proxy`](https://cloud.google.com/sql/docs/postgres/connect-instance-auth-proxy) and `psql`.
 
-### Step 6: Set up TLS certificates with cert-manager
+### Step 6: Create the namespace and the service account
 
-> [!NOTE]
-> This step is optional. It sets up free certificates from Let's Encrypt. To use your own certificate instead, skip this step and see [TLS](#tls).
+Spacelift runs under a Kubernetes service account that you create. You link it to the Google service account from step 3, so Spacelift can reach Cloud SQL and the buckets without keys ([Workload Identity](https://cloud.google.com/kubernetes-engine/docs/how-to/workload-identity)).
+
+It uses the names from step 2, which the Terraform module also got.
+
+```shell
+kubectl create namespace "$NAMESPACE"
+kubectl create serviceaccount "$SERVICE_ACCOUNT" --namespace "$NAMESPACE"
+kubectl annotate serviceaccount "$SERVICE_ACCOUNT" --namespace "$NAMESPACE" \
+  iam.gke.io/gcp-service-account=<backend_service_account_email>
+```
+
+### Step 7: Set up the TLS certificate
 
 The app gets its TLS certificate from [cert-manager](https://cert-manager.io/) and Let's Encrypt.
 
-#### 6.1 Install cert-manager
+> [!NOTE]
+> To use your own certificate instead, skip 7.1 and 7.2: create the TLS Secret `cert` in the namespace from step 6, as described in [TLS](#tls).
+
+#### 7.1 Install cert-manager
 
 If cert-manager is not in the cluster yet, install it:
 
@@ -199,7 +212,7 @@ helm upgrade --install cert-manager jetstack/cert-manager \
 
 The first install can take a few minutes while Autopilot adds nodes.
 
-#### 6.2 Create the ClusterIssuer
+#### 7.2 Create the ClusterIssuer
 
 The ClusterIssuer tells cert-manager to get certificates from Let's Encrypt. The install form uses the name `letsencrypt-prod` by default:
 
@@ -218,19 +231,6 @@ spec:
       - http01:
           ingress: {}
 EOF
-```
-
-### Step 7: Create the namespace and the service account
-
-Spacelift runs under a Kubernetes service account that you create. You link it to the Google service account from step 3, so Spacelift can reach Cloud SQL and the buckets without keys ([Workload Identity](https://cloud.google.com/kubernetes-engine/docs/how-to/workload-identity)).
-
-It uses the names from step 2, which the Terraform module also got.
-
-```shell
-kubectl create namespace "$NAMESPACE"
-kubectl create serviceaccount "$SERVICE_ACCOUNT" --namespace "$NAMESPACE"
-kubectl annotate serviceaccount "$SERVICE_ACCOUNT" --namespace "$NAMESPACE" \
-  iam.gke.io/gcp-service-account=<backend_service_account_email>
 ```
 
 ### Step 8: Install the Application CRD (command-line install only)
@@ -261,13 +261,6 @@ Check each item before you click **Deploy** or run `helm install`.
   ```
 
 - [ ] The database grants are done (three statements, the last one in the `<db_database_name>` database).
-- [ ] cert-manager runs, and the ClusterIssuer is ready (with your own certificate: the Secret `cert` exists instead):
-
-  ```shell
-  kubectl get pods --namespace cert-manager
-  kubectl get clusterissuer letsencrypt-prod
-  ```
-
 - [ ] The namespace and the annotated service account exist:
 
   ```shell
@@ -276,6 +269,18 @@ Check each item before you click **Deploy** or run `helm install`.
   ```
 
   It prints the output `backend_service_account_email`.
+- [ ] With Let's Encrypt: cert-manager runs, and the ClusterIssuer is ready:
+
+  ```shell
+  kubectl get pods --namespace cert-manager
+  kubectl get clusterissuer letsencrypt-prod
+  ```
+
+  With your own certificate: the Secret `cert` exists:
+
+  ```shell
+  kubectl get secret cert --namespace "$NAMESPACE"
+  ```
 - [ ] Command-line install only: the Application CRD is installed (`kubectl get crd applications.app.k8s.io`).
 
 ## Installation
@@ -312,7 +317,7 @@ To see the Terraform outputs, run `tofu output -json spacelift` in the module's 
 | Bucket for workspaces | `storage.buckets.workspace` | Terraform output `workspace_bucket` from step 3 |
 | IPv4 address name | `ingress.ipv4AddressName` | Terraform output `gke_public_v4_name` from step 3 |
 | IPv6 address name | `ingress.ipv6AddressName` | Terraform output `gke_public_v6_name` from step 3 |
-| cert-manager ClusterIssuer | `ingress.clusterIssuer` | with Let's Encrypt: the ClusterIssuer from step 6 (`letsencrypt-prod`); with your own certificate: clear the field, which is `letsencrypt-prod` by default, see [TLS](#tls) |
+| cert-manager ClusterIssuer | `ingress.clusterIssuer` | with Let's Encrypt: the ClusterIssuer from step 7 (`letsencrypt-prod`); with your own certificate: clear the field, which is `letsencrypt-prod` by default, see [TLS](#tls) |
 | Admin username | `admin.username` | a username you choose, for the [first sign-in](#first-sign-in) |
 | Admin password | `admin.password` | a password you choose for that user |
 
@@ -521,7 +526,7 @@ kubectl delete secret --namespace <namespace> --selector owner=helm,name=<app na
 
 ### What stays in the namespace
 
-- the Kubernetes service account from step 7, which you created;
+- the Kubernetes service account from step 6, which you created;
 - the TLS Secret `cert`, which cert-manager created.
 
 If the namespace holds only Spacelift, `kubectl delete namespace <namespace>` removes them too.
