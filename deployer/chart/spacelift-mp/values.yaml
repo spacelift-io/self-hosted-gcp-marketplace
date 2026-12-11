@@ -55,6 +55,14 @@ admin:
   username: ""
   password: ""
 
+# Root CA certificates that Spacelift trusts on top of the public ones: one or
+# more PEM certificates, for example of a private certificate authority that
+# issued the certificate of the Spacelift domain or of a self-hosted VCS. The
+# server and the drain get them as ADDITIONAL_ROOT_CAS:
+# https://docs.spacelift.io/self-hosted/latest/installing-spacelift/reference-architecture/reference/advanced-configuration#custom-ca-certificates
+# Empty: only the public CAs are trusted.
+additionalRootCAs: ""
+
 # Concurrency of the drain queues, per drain pod.
 drain:
   concurrency:
