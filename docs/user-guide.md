@@ -78,6 +78,11 @@ Run the [Spacelift Terraform module for GCP](https://github.com/spacelift-io/ter
 
 ```shell
 cat > main.tf <<EOF
+provider "google" {
+  project = "${PROJECT}"
+  region  = "${REGION}"
+}
+
 module "spacelift" {
   source = "github.com/spacelift-io/terraform-google-spacelift-selfhosted?ref=v3.3.0"
 
