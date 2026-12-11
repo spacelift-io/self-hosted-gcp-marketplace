@@ -443,7 +443,18 @@ To use your own certificate instead, for example one from your company's certifi
 
 The certificate must cover the Spacelift domain. You renew it yourself: replace the Secret before it expires.
 
-If your certificate authority is private, Spacelift and the workers must trust it: see [Custom CA certificates](https://docs.spacelift.io/self-hosted/latest/installing-spacelift/reference-architecture/reference/advanced-configuration#custom-ca-certificates).
+If your certificate authority is private, Spacelift and the workers must trust it. The same goes for other systems Spacelift calls with such certificates, for example a self-hosted VCS.
+
+- Spacelift: put the authority's certificate in PEM format into `additionalRootCAs`. At the install, add it to `values.yaml`. Later, with a [Helm upgrade](#upgrade):
+
+  ```shell
+  helm upgrade <app name> deployer/chart/spacelift-mp \
+    --namespace <namespace> \
+    --reset-then-reuse-values \
+    --set-file additionalRootCAs=<CA certificate file>
+  ```
+
+- Workers: see [Supply custom certificates to worker pools](https://docs.spacelift.io/self-hosted/latest/concepts/worker-pools/kubernetes-workers#supply-custom-certificates-to-worker-pools).
 
 ## Back up and restore
 
