@@ -47,6 +47,11 @@ You can install the app in two ways: from the Marketplace page in the Google Clo
 - [Helm](https://helm.sh/docs/intro/install/) 3.14 or later. The upgrade steps need the `--reset-then-reuse-values` flag.
 - [OpenTofu](https://opentofu.org/) or [Terraform](https://developer.hashicorp.com/terraform). The commands below use `tofu`; with Terraform, use `terraform` instead.
 
+**Access to Google Cloud:**
+
+- The Owner role in the project: the module creates service accounts and IAM bindings, the network, the cluster, the database and the buckets.
+- Sign in with `gcloud auth login`, and with `gcloud auth application-default login` for OpenTofu or Terraform.
+
 **From Spacelift:**
 
 - The license.
