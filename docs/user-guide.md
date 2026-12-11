@@ -90,8 +90,9 @@ module "spacelift" {
   region         = "${REGION}"
   website_domain = "${DOMAIN}"
 
-  # The database: Cloud SQL for PostgreSQL 17.
+  # The database: Cloud SQL for PostgreSQL 17, 2 vCPUs and 7.5 GB of memory.
   database_version = "POSTGRES_17"
+  database_tier    = "db-custom-2-7680"
 
   # Spacelift runs in this namespace, under this service account (step 7).
   k8s_namespace            = "${NAMESPACE}"
