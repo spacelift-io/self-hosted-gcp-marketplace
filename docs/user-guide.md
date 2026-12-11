@@ -324,7 +324,7 @@ To see the Terraform outputs, run `tofu output -json spacelift` in the module's 
 ### Option 1: Install from the Google Cloud console
 
 1. Open the listing and click **Get started**, then **Deploy**.
-2. Pick the cluster from step 3 and the namespace `NAMESPACE` from step 2.
+2. Enter an app name, for example `spacelift`, and keep it: the [Upgrade](#upgrade) and [Deletion](#deletion) commands use it as `<app name>`. Pick the cluster from step 3 and the namespace `NAMESPACE` from step 2.
 3. For the service account, pick the existing `SERVICE_ACCOUNT` from step 2.
 4. Fill in the other fields from the table above, and click **Deploy**.
 
