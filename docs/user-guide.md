@@ -415,7 +415,11 @@ kubectl logs --namespace "$NAMESPACE" job/<app name>-deployer
 
 Optional: set up [single sign-on](https://docs.spacelift.io/self-hosted/latest/integrations/single-sign-on), so your team signs in with your identity provider.
 
-Optional, after SSO works: remove the admin login. Set `admin.username` and `admin.password` to empty values with a [Helm upgrade](#upgrade) of the same version. It takes effect after the server restarts.
+Optional, after SSO works: remove the admin login. Set `admin.username` and `admin.password` to empty values with a [Helm upgrade](#upgrade) of the same version. It takes effect after the server restarts:
+
+```shell
+kubectl rollout restart deployment/<app name>-server --namespace <namespace>
+```
 
 ### Workers
 
