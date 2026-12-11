@@ -44,7 +44,7 @@ You can install the app in two ways: from the Marketplace page in the Google Clo
 
 - [Google Cloud CLI](https://cloud.google.com/sdk/docs/install) with the `gke-gcloud-auth-plugin` component.
 - [kubectl](https://kubernetes.io/docs/tasks/tools/).
-- [Helm](https://helm.sh/docs/intro/install/) 3.14 or later. The upgrade steps need the `--reset-then-reuse-values` flag.
+- [Helm](https://helm.sh/docs/intro/install/) 4.1 or later.
 - [OpenTofu](https://opentofu.org/) or [Terraform](https://developer.hashicorp.com/terraform). The commands below use `tofu`; with Terraform, use `terraform` instead.
 
 **Access to Google Cloud:**
