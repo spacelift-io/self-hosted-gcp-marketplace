@@ -555,8 +555,9 @@ If the namespace holds only Spacelift, `kubectl delete namespace <namespace>` re
 
 The database, the buckets and the IP addresses stay, so you can install again on the same data. To delete them:
 
-1. The module protects the database from deletion. Turn it off: add `database_deletion_protection = false` to the `module "spacelift"` block in `main.tf`, and run `tofu apply`.
-2. Run `tofu destroy` in the module's directory. This deletes all Spacelift data.
+1. If you deleted the app just now, wait until `kubectl get ingress --namespace <namespace>` shows no Ingresses (about 5 minutes). GKE removes the load balancer in the background, and `tofu destroy` fails while it still uses the IP addresses.
+2. The module protects the database from deletion. Turn it off: add `database_deletion_protection = false` to the `module "spacelift"` block in `main.tf`, and run `tofu apply`.
+3. Run `tofu destroy` in the module's directory. This deletes all Spacelift data.
 
 ## Troubleshooting
 
