@@ -8,7 +8,9 @@ what it found; the script exits 1 if any check fails.
 """
 
 import argparse
+import base64
 import itertools
+import json
 import sys
 import urllib.parse
 
@@ -134,17 +136,41 @@ def check_pods(render):
                 yield "cpu" in set_ and "memory" in set_, f"Deployment {name} container {c['name']} has cpu and memory {kind}"
 
 
+def check_root_cas(render, pem_paths):
+    """ADDITIONAL_ROOT_CAS holds the certificates of additionalRootCAs, one
+    entry each and in order, in the format Spacelift reads, and is not set
+    without them."""
+    value = render.get("Secret", "spacelift-shared")["stringData"].get("ADDITIONAL_ROOT_CAS")
+    if not pem_paths:
+        yield value is None, "ADDITIONAL_ROOT_CAS is not set without additionalRootCAs"
+        return
+    want = []
+    for path in pem_paths:
+        with open(path) as f:
+            want.append(f.read())
+    try:
+        entries = json.loads(base64.b64decode(value))["caCertificates"]
+        got = [base64.b64decode(e).decode() for e in entries]
+    except (TypeError, ValueError, KeyError) as e:
+        yield False, f"ADDITIONAL_ROOT_CAS can't be read: {e!r}"
+        return
+    yield got == want, "ADDITIONAL_ROOT_CAS holds the certificates of additionalRootCAs"
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--form", required=True)
     parser.add_argument("--rendered", required=True)
+    parser.add_argument("--root-cas", nargs="+", help="the PEM files passed as additionalRootCAs, in order")
     args = parser.parse_args()
 
     with open(args.form) as f:
         form = yaml.safe_load(f)
     failed = 0
     render = Render(args.rendered)
-    for ok, message in itertools.chain(check(form, render), check_pods(render)):
+    for ok, message in itertools.chain(
+        check(form, render), check_pods(render), check_root_cas(render, args.root_cas)
+    ):
         print(f"  {'ok  ' if ok else 'FAIL'} {message}")
         failed += not ok
     return 1 if failed else 0

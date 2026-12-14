@@ -44,7 +44,14 @@ lint: deps
 	helm lint $(CHART) --namespace spacelift \
 		--values deployer/test/form-full.yaml --set-string spacelift.fullnameOverride=test-release
 
-template: $(BUILD)/full.yaml $(BUILD)/renamed.yaml $(BUILD)/placeholder.yaml $(BUILD)/no-issuer.yaml
+# The full form with two extra root CAs (test certificates, no keys).
+$(BUILD)/root-cas.yaml: deployer/test/form-full.yaml deployer/test/root-ca.pem deployer/test/root-ca-2.pem deps
+	@mkdir -p $(BUILD)
+	helm template spacelift $(CHART) --namespace spacelift --values $< $(call deploy_flags,$<) \
+		--set-file 'additionalRootCAs[0]=deployer/test/root-ca.pem' \
+		--set-file 'additionalRootCAs[1]=deployer/test/root-ca-2.pem' > $@
+
+template: $(BUILD)/full.yaml $(BUILD)/renamed.yaml $(BUILD)/placeholder.yaml $(BUILD)/no-issuer.yaml $(BUILD)/root-cas.yaml
 	@echo "Without a license: only the Application and the placeholder ConfigMap."
 	@test "$$(grep -c '^kind:' $(BUILD)/placeholder.yaml)" = 2
 	@grep -q '^kind: ConfigMap' $(BUILD)/placeholder.yaml
@@ -73,6 +80,19 @@ template: $(BUILD)/full.yaml $(BUILD)/renamed.yaml $(BUILD)/placeholder.yaml $(B
 	@! helm template spacelift $(CHART) --namespace spacelift --values deployer/test/form-full.yaml \
 		$(call deploy_flags,deployer/test/form-full.yaml) --set-string spacelift.serviceAccount.name= >/dev/null 2>$(BUILD)/no-sa.err
 	@grep -q 'spacelift.serviceAccount.name' $(BUILD)/no-sa.err
+	@echo "  ok"
+	@echo "With extra root CAs: the server and the drain get them."
+	@$(PYTHON) deployer/test/check_render.py --form deployer/test/form-full.yaml --rendered $(BUILD)/root-cas.yaml \
+		--root-cas deployer/test/root-ca.pem deployer/test/root-ca-2.pem
+	@echo "An extra root CA that is not a PEM certificate: the chart refuses to render."
+	@! helm template spacelift $(CHART) --namespace spacelift --values deployer/test/form-full.yaml \
+		$(call deploy_flags,deployer/test/form-full.yaml) --set-string 'additionalRootCAs[0]=not-a-certificate' >/dev/null 2>$(BUILD)/bad-root-cas.err
+	@grep -q 'additionalRootCAs\[0\]' $(BUILD)/bad-root-cas.err
+	@echo "  ok"
+	@echo "Extra root CAs as one string instead of a list: the chart refuses to render."
+	@! helm template spacelift $(CHART) --namespace spacelift --values deployer/test/form-full.yaml \
+		$(call deploy_flags,deployer/test/form-full.yaml) --set-file additionalRootCAs=deployer/test/root-ca.pem >/dev/null 2>$(BUILD)/string-root-cas.err
+	@grep -q 'must be a list' $(BUILD)/string-root-cas.err
 	@echo "  ok"
 
 build:
