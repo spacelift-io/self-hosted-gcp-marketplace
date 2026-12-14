@@ -89,7 +89,8 @@ provider "google" {
 }
 
 module "spacelift" {
-  source = "github.com/spacelift-io/terraform-google-spacelift-selfhosted?ref=v3.3.0"
+  source  = "spacelift-io/spacelift-selfhosted/google"
+  version = "~> 3.3"
 
   project        = "${PROJECT}"
   region         = "${REGION}"
