@@ -46,11 +46,12 @@ lint: deps
 	helm lint $(CHART) --namespace spacelift \
 		--values deployer/test/form-full.yaml --set-string spacelift.fullnameOverride=test-release
 
-# The full form with an extra root CA (a test certificate, no key).
-$(BUILD)/root-cas.yaml: deployer/test/form-full.yaml deployer/test/root-ca.pem deps
+# The full form with two extra root CAs (test certificates, no keys).
+$(BUILD)/root-cas.yaml: deployer/test/form-full.yaml deployer/test/root-ca.pem deployer/test/root-ca-2.pem deps
 	@mkdir -p $(BUILD)
-	helm template spacelift $(CHART) --namespace spacelift --values $< \
-		$(call deploy_flags,$<) --set-file additionalRootCAs=deployer/test/root-ca.pem > $@
+	helm template spacelift $(CHART) --namespace spacelift --values $< $(call deploy_flags,$<) \
+		--set-file 'additionalRootCAs[0]=deployer/test/root-ca.pem' \
+		--set-file 'additionalRootCAs[1]=deployer/test/root-ca-2.pem' > $@
 
 # The command-line install with the chart's defaults (useExistingSecrets:
 # true), the customer creates the Secrets. The secret values of the full form
@@ -108,11 +109,16 @@ template: $(BUILD)/notes-own-secrets.txt $(BUILD)/notes-renamed.txt $(BUILD)/not
 	@echo "  ok"
 	@echo "With extra root CAs: the server and the drain get them."
 	@$(PYTHON) deployer/test/check_render.py --form deployer/test/form-full.yaml --rendered $(BUILD)/root-cas.yaml \
-		--root-cas deployer/test/root-ca.pem
-	@echo "Extra root CAs that are not PEM certificates: the chart refuses to render."
+		--root-cas deployer/test/root-ca.pem deployer/test/root-ca-2.pem
+	@echo "An extra root CA that is not a PEM certificate: the chart refuses to render."
 	@! helm template spacelift $(CHART) --namespace spacelift --values deployer/test/form-full.yaml \
-		$(call deploy_flags,deployer/test/form-full.yaml) --set-string additionalRootCAs=not-a-certificate >/dev/null 2>$(BUILD)/bad-root-cas.err
-	@grep -q 'additionalRootCAs' $(BUILD)/bad-root-cas.err
+		$(call deploy_flags,deployer/test/form-full.yaml) --set-string 'additionalRootCAs[0]=not-a-certificate' >/dev/null 2>$(BUILD)/bad-root-cas.err
+	@grep -q 'additionalRootCAs\[0\]' $(BUILD)/bad-root-cas.err
+	@echo "  ok"
+	@echo "Extra root CAs as one string instead of a list: the chart refuses to render."
+	@! helm template spacelift $(CHART) --namespace spacelift --values deployer/test/form-full.yaml \
+		$(call deploy_flags,deployer/test/form-full.yaml) --set-file additionalRootCAs=deployer/test/root-ca.pem >/dev/null 2>$(BUILD)/string-root-cas.err
+	@grep -q 'must be a list' $(BUILD)/string-root-cas.err
 	@echo "  ok"
 	@echo "Command-line install (useExistingSecrets: true by default): the chart needs no secret values."
 	@helm template spacelift $(CHART) --namespace spacelift --values deployer/test/form-full.yaml \

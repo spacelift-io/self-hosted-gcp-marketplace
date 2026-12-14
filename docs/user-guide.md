@@ -461,13 +461,21 @@ The certificate must cover the Spacelift domain. You renew it yourself: replace 
 
 If your certificate authority is private, Spacelift and the workers must trust it. The same goes for other systems Spacelift calls with such certificates, for example a self-hosted VCS.
 
-- Spacelift: put the authority's certificate in PEM format into `additionalRootCAs`. At the install, add it to `values.yaml`. Later, with a [Helm upgrade](#upgrade):
+- Spacelift: add the authority's certificate in PEM format to the `additionalRootCAs` list, one item per authority. At the install, add it to `values.yaml`. Later, with a [Helm upgrade](#upgrade):
 
   ```shell
   helm upgrade <app name> deployer/chart/spacelift-mp \
     --namespace <namespace> \
     --reset-then-reuse-values \
-    --set-file additionalRootCAs=<CA certificate file>
+    --set-file 'additionalRootCAs[0]=<CA certificate file>'
+  ```
+
+  `[0]` replaces the first item of the list. To add one more authority, use the next number, for example `[1]`.
+
+  Spacelift reads the certificates when it starts, and this upgrade doesn't restart it. Restart the server and the drain:
+
+  ```shell
+  kubectl rollout restart deployment/<app name>-server deployment/<app name>-drain --namespace <namespace>
   ```
 
 - Workers: see [Supply custom certificates to worker pools](https://docs.spacelift.io/self-hosted/latest/concepts/worker-pools/kubernetes-workers#supply-custom-certificates-to-worker-pools).
