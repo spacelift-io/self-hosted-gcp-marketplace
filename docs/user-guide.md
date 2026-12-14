@@ -455,6 +455,12 @@ If your certificate authority is private, Spacelift and the workers must trust i
     --set-file additionalRootCAs=<CA certificate file>
   ```
 
+  Spacelift reads the certificates when it starts, and this upgrade doesn't restart it. Restart the server and the drain:
+
+  ```shell
+  kubectl rollout restart deployment/<app name>-server deployment/<app name>-drain --namespace <namespace>
+  ```
+
 - Workers: see [Supply custom certificates to worker pools](https://docs.spacelift.io/self-hosted/latest/concepts/worker-pools/kubernetes-workers#supply-custom-certificates-to-worker-pools).
 
 ## Back up and restore
