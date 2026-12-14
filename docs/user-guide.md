@@ -538,7 +538,7 @@ kubectl delete application <app name> --namespace <namespace>
 
 `helm uninstall` keeps the Application on purpose, so delete it as the second step.
 
-You can also delete the app on the **Kubernetes Engine > Applications** page of the console. If the app was upgraded with Helm, run this command afterwards: the Helm release Secrets stay behind, and they hold the install values, the license included.
+If you installed from the console, you can also delete the app on the **Kubernetes Engine > Applications** page of the console. A command-line install keeps running after that, so use `helm uninstall` for it. If the app was upgraded with Helm, run this command afterwards: the Helm release Secrets stay behind, and they hold the install values, the license included.
 
 ```shell
 kubectl delete secret --namespace <namespace> --selector owner=helm,name=<app name>
