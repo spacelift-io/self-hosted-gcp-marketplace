@@ -26,7 +26,6 @@ deployer/
   data-test/schema.yaml  test values for the form, used only by the test install
   tester/                the tester of the test install: checks the placeholder
   test/                  install forms with fake values for local checks
-  hack/                  temporary build fixes, each one says when to remove it
 ```
 
 ## Development

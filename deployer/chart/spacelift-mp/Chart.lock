@@ -1,6 +1,6 @@
 dependencies:
 - name: spacelift-self-hosted
   repository: https://downloads.spacelift.io/helm
-  version: 7.2.0
-digest: sha256:e57199d88c70966deb3b6bd35c3a31b94436a037076e36db34eac36207f3d02f
-generated: "2026-11-18T16:09:36.282551Z"
+  version: 7.4.0
+digest: sha256:e07f36c81adc17bceceb14447c9f2634ca9981682387f0a79101f28348f20f70
+generated: "2026-12-14T13:22:26.105364Z"
