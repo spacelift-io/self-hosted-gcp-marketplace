@@ -16,7 +16,8 @@ registry:
   server: oci.spacelift.io
   username: spacelift
   password: ""
-  # Name of the image pull secret this chart creates from the values above.
+  # Name of the image pull secret. This chart creates it from the values
+  # above, unless credentials.create is false.
   pullSecretName: spacelift-registry
 
 encryption:
@@ -54,6 +55,21 @@ ingress:
 admin:
   username: ""
   password: ""
+
+# Who creates the Secrets with the license, the encryption key, the admin login
+# and the registry password.
+# true: this chart, from license, encryption, admin and registry above. The
+# install form always works this way.
+# false: you create them before the install, for example with a secret manager,
+# so these values don't have to be in a values file (GitOps). Then the chart
+# leaves those values out and expects, in the release namespace:
+# - the Secret spacelift-credentials with the keys LICENSE_TOKEN,
+#   ENCRYPTION_RSA_PRIVATE_KEY, and ADMIN_USERNAME and ADMIN_PASSWORD for the
+#   first sign-in. Another name: change it in spacelift.server.envFrom and
+#   spacelift.drain.envFrom below;
+# - the image pull secret registry.pullSecretName for registry.server.
+credentials:
+  create: true
 
 # Root CA certificates that Spacelift trusts on top of the public ones: one or
 # more PEM certificates, for example of a private certificate authority that
@@ -103,8 +119,13 @@ spacelift:
     launcherImage:
       enabled: true
 
+  # The server and the drain read spacelift-shared, their own Secret and
+  # spacelift-credentials (templates/secrets.yaml).
   server:
     secretRef: spacelift-server
+    envFrom:
+      - secretRef:
+          name: spacelift-credentials
     podLabels:
       goog-partner-solution: isol_plb32_001kf00001dgv6liav_j4ogkpsbgbi4elkodchyxrpwapwswpd
     resources:
@@ -114,6 +135,9 @@ spacelift:
 
   drain:
     secretRef: spacelift-drain
+    envFrom:
+      - secretRef:
+          name: spacelift-credentials
     podLabels:
       goog-partner-solution: isol_plb32_001kf00001dgv6liav_j4ogkpsbgbi4elkodchyxrpwapwswpd
     resources:

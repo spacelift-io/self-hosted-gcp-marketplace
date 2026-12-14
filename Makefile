@@ -1,6 +1,7 @@
 # Local build and checks for the Marketplace deployer.
 #
-#   make test     lint the chart, then render it with and without a license
+#   make test     lint the chart, then render it with and without a license,
+#                 and with the Secrets created by the customer
 #   make build    build the deployer image for linux/amd64
 #   make verify   run `mpdev verify` with the built image on the current cluster
 #   make verify-kind  the same on a new kind cluster, deleted after the run (CI)
@@ -50,7 +51,16 @@ $(BUILD)/root-cas.yaml: deployer/test/form-full.yaml deployer/test/root-ca.pem d
 	helm template spacelift $(CHART) --namespace spacelift --values $< \
 		$(call deploy_flags,$<) --set-file additionalRootCAs=deployer/test/root-ca.pem > $@
 
-template: $(BUILD)/full.yaml $(BUILD)/renamed.yaml $(BUILD)/placeholder.yaml $(BUILD)/no-issuer.yaml $(BUILD)/root-cas.yaml
+# The full form with credentials.create=false and every secret value left
+# out, as a GitOps install does it: the customer creates the Secrets.
+$(BUILD)/own-secrets.yaml: deployer/test/form-full.yaml deps
+	@mkdir -p $(BUILD)
+	helm template spacelift $(CHART) --namespace spacelift --values $< \
+		--set-string spacelift.fullnameOverride=spacelift --set credentials.create=false \
+		--set-string license.token= --set-string registry.password= --set-string encryption.rsaPrivateKey= \
+		--set-string admin.username= --set-string admin.password= > $@
+
+template: $(BUILD)/own-secrets.yaml $(BUILD)/full.yaml $(BUILD)/renamed.yaml $(BUILD)/placeholder.yaml $(BUILD)/no-issuer.yaml $(BUILD)/root-cas.yaml
 	@echo "Without a license: only the Application and the placeholder ConfigMap."
 	@test "$$(grep -c '^kind:' $(BUILD)/placeholder.yaml)" = 2
 	@grep -q '^kind: ConfigMap' $(BUILD)/placeholder.yaml
@@ -88,6 +98,8 @@ template: $(BUILD)/full.yaml $(BUILD)/renamed.yaml $(BUILD)/placeholder.yaml $(B
 		$(call deploy_flags,deployer/test/form-full.yaml) --set-string additionalRootCAs=not-a-certificate >/dev/null 2>$(BUILD)/bad-root-cas.err
 	@grep -q 'additionalRootCAs' $(BUILD)/bad-root-cas.err
 	@echo "  ok"
+	@echo "With credentials.create=false: the chart needs no secret values and creates no Secret for them."
+	@$(PYTHON) deployer/test/check_render.py --form deployer/test/form-full.yaml --rendered $(BUILD)/own-secrets.yaml --own-secrets
 
 build:
 	docker buildx build --platform linux/amd64 \
