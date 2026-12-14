@@ -30,7 +30,7 @@ The install puts Spacelift into your GKE cluster. The cloud resources around it 
 | **Database** | Cloud SQL for PostgreSQL. Holds accounts, stacks, runs and settings. | Google Cloud, from the Terraform module |
 | **Storage** | Cloud Storage buckets for state files, run logs, modules and uploads. | Google Cloud, from the Terraform module |
 | **Identity** | A Google service account that Spacelift uses to reach the database and the buckets, with no keys (Workload Identity). | Google Cloud, from the Terraform module |
-| **Workers** | Run your stacks. Installed separately after Spacelift, see [Workers](#workers). | Your choice: the same cluster or anywhere else |
+| **Workers** | Run your stacks. Installed separately after Spacelift, see [Workers](#workers). | The same cluster, see [Workers](#workers) |
 
 After the install, Spacelift is available at `https://<your domain>`.
 
