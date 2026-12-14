@@ -23,9 +23,10 @@ deps:
 	helm dependency build $(CHART)
 
 # The flags deploy.sh adds to the form: fullnameOverride is the install name,
+# useExistingSecrets is false (the chart creates the Secrets from the form),
 # and installSpacelift is false without a license.
 form_name = $$(sed -n 's/^name: //p' $(1))
-deploy_flags = --set-string spacelift.fullnameOverride=$(call form_name,$(1)) \
+deploy_flags = --set-string spacelift.fullnameOverride=$(call form_name,$(1)) --set useExistingSecrets=false \
 	$$($(PYTHON) -c 'import sys, yaml; f = yaml.safe_load(open(sys.argv[1])) or {}; print("" if (f.get("license") or {}).get("token") else "--set installSpacelift=false")' $(1))
 
 # Renders the chart the way deploy.sh calls Helm.
@@ -51,12 +52,13 @@ $(BUILD)/root-cas.yaml: deployer/test/form-full.yaml deployer/test/root-ca.pem d
 	helm template spacelift $(CHART) --namespace spacelift --values $< \
 		$(call deploy_flags,$<) --set-file additionalRootCAs=deployer/test/root-ca.pem > $@
 
-# The full form with useExistingSecrets=true and every secret value left
-# out, as a GitOps install does it: the customer creates the Secrets.
+# The command-line install with the chart's defaults (useExistingSecrets:
+# true): the full form with every secret value left out, the customer creates
+# the Secrets.
 $(BUILD)/own-secrets.yaml: deployer/test/form-full.yaml deps
 	@mkdir -p $(BUILD)
 	helm template spacelift $(CHART) --namespace spacelift --values $< \
-		--set-string spacelift.fullnameOverride=spacelift --set useExistingSecrets=true \
+		--set-string spacelift.fullnameOverride=spacelift \
 		--set-string license.token= --set-string registry.password= --set-string encryption.rsaPrivateKey= \
 		--set-string admin.username= --set-string admin.password= > $@
 
@@ -98,7 +100,7 @@ template: $(BUILD)/own-secrets.yaml $(BUILD)/full.yaml $(BUILD)/renamed.yaml $(B
 		$(call deploy_flags,deployer/test/form-full.yaml) --set-string additionalRootCAs=not-a-certificate >/dev/null 2>$(BUILD)/bad-root-cas.err
 	@grep -q 'additionalRootCAs' $(BUILD)/bad-root-cas.err
 	@echo "  ok"
-	@echo "With useExistingSecrets=true: the chart needs no secret values and creates no Secret for them."
+	@echo "Command-line install (useExistingSecrets: true by default): the chart needs no secret values and creates no Secret for them."
 	@$(PYTHON) deployer/test/check_render.py --form deployer/test/form-full.yaml --rendered $(BUILD)/own-secrets.yaml --own-secrets
 
 build:

@@ -115,6 +115,10 @@ helm_args=(--set-string "spacelift.fullnameOverride=${NAME}")
 # a boolean, so the license can't be the condition itself.
 # A separate assignment, so a failing python3 stops the script (set -e).
 has_license="$(python3 -c 'import sys, yaml; f = yaml.safe_load(open(sys.argv[1])) or {}; print(bool((f.get("license") or {}).get("token")))' "${form_values}")"
+# The form holds the license and the passwords, so the chart creates the Secrets
+# from it. The chart's default, true, is for the command-line install, where the
+# customer creates them.
+helm_args+=(--set useExistingSecrets=false)
 if [[ "${has_license}" == "False" ]]; then
   echo "No license given: installing only the placeholder."
   helm_args+=(--set installSpacelift=false)

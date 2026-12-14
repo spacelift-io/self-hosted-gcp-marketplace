@@ -16,8 +16,8 @@ registry:
   server: oci.spacelift.io
   username: spacelift
   password: ""
-  # Name of the image pull secret. This chart creates it from the values
-  # above, unless useExistingSecrets is true.
+  # Name of the image pull secret. With useExistingSecrets: false this chart
+  # creates it from the values above.
   pullSecretName: spacelift-registry
 
 encryption:
@@ -58,17 +58,18 @@ admin:
 
 # Take the license, the encryption key, the admin login and the registry
 # password from Secrets that already exist in the release namespace.
-# false: this chart creates these Secrets from license, encryption, admin and
-# registry above. The install form always works this way.
-# true: you create them before the install, for example with a secret manager,
-# so these values don't have to be in a values file (GitOps). The chart then
-# leaves those values out and uses:
+# true (the default, for the command-line install): you create them before the
+# install, for example with a secret manager, so these values never go into a
+# values file or the Helm release. The chart leaves license, encryption, admin
+# and registry.password out and uses:
 # - the Secret spacelift-credentials with the keys LICENSE_TOKEN,
 #   ENCRYPTION_RSA_PRIVATE_KEY, and ADMIN_USERNAME and ADMIN_PASSWORD for the
 #   first sign-in. Another name: change it in spacelift.server.envFrom and
 #   spacelift.drain.envFrom below;
 # - the image pull secret registry.pullSecretName for registry.server.
-useExistingSecrets: false
+# false: this chart creates these Secrets from license, encryption, admin and
+# registry above. The deployer sets it for the install form (deploy.sh).
+useExistingSecrets: true
 
 # Root CA certificates that Spacelift trusts on top of the public ones: one or
 # more PEM certificates, for example of a private certificate authority that
