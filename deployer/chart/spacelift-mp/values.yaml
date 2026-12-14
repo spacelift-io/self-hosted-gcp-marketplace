@@ -120,7 +120,8 @@ spacelift:
       enabled: true
 
   # The server and the drain read spacelift-shared, their own Secret and
-  # spacelift-credentials (templates/secrets.yaml).
+  # spacelift-credentials (templates/secrets.yaml). The VCS Gateway runs the
+  # same backend, so it reads spacelift-credentials too; it is off by default.
   server:
     secretRef: spacelift-server
     envFrom:
@@ -144,6 +145,11 @@ spacelift:
       limits:
         cpu: "1"
         memory: 1Gi
+
+  vcsGateway:
+    envFrom:
+      - secretRef:
+          name: spacelift-credentials
 
   # Marketplace creates or picks the service account (the form field
   # spacelift.serviceAccount.name); the chart must not create one. The empty
