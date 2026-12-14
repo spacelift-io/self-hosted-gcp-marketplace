@@ -474,7 +474,7 @@ Each version of this listing installs one Spacelift Self-Hosted version. The new
 
 The console has no upgrade button: upgrade from the command line, also if you installed from the console. To move to a newer version:
 
-1. Connect `kubectl` to the cluster with the `gcloud container clusters get-credentials` command from step 3.
+1. Point `kubectl` and `helm` at the cluster: run the `gcloud container clusters get-credentials` command from step 3.
 2. Take a database backup (see [Back up and restore](#back-up-and-restore)).
 3. Get the chart of the new version:
 
