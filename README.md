@@ -58,7 +58,7 @@ Every pull request runs `make test`. When the repo has a Google login set up for
 
 ## Versions
 
-The version of a release follows the Spacelift Self-Hosted version it installs, without the `v` (`7.2.0`). A change to the deployer alone adds `-gcp.N` (`7.2.0-gcp.1`). The version is set in `deployer/chart/spacelift-mp/Chart.yaml`.
+The version of a release follows the Spacelift Self-Hosted version it installs, without the `v` (`7.2.0`). A change to the deployer alone adds `-gcp.N` (`7.2.0-gcp.1`). The version is set in `deployer/chart/spacelift-mp/Chart.yaml`. When it changes on `main`, `.github/workflows/tag.yaml` tags that commit with the version, so `git clone --branch 7.2.0` from the user guide gets that release.
 
 ## License
 
