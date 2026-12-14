@@ -150,7 +150,7 @@ def check_credentials(form, render):
 
 
 def check_own_secrets(form, render, rendered_text):
-    """With credentials.create=false the chart creates neither Secret, and no
+    """With useExistingSecrets=true the chart creates neither Secret, and no
     secret value of the form is in the render."""
     yield render.get("Secret", "spacelift-credentials") is None, "the chart creates no Secret spacelift-credentials"
     yield render.get("Secret", "spacelift-registry") is None, "the chart creates no pull secret spacelift-registry"
@@ -203,7 +203,7 @@ def main():
     parser.add_argument("--rendered", required=True)
     parser.add_argument("--root-cas", help="the PEM file passed as additionalRootCAs, if any")
     parser.add_argument("--own-secrets", action="store_true",
-                        help="rendered with credentials.create=false and the secret values left out")
+                        help="rendered with useExistingSecrets=true and the secret values left out")
     args = parser.parse_args()
 
     with open(args.form) as f:

@@ -51,12 +51,12 @@ $(BUILD)/root-cas.yaml: deployer/test/form-full.yaml deployer/test/root-ca.pem d
 	helm template spacelift $(CHART) --namespace spacelift --values $< \
 		$(call deploy_flags,$<) --set-file additionalRootCAs=deployer/test/root-ca.pem > $@
 
-# The full form with credentials.create=false and every secret value left
+# The full form with useExistingSecrets=true and every secret value left
 # out, as a GitOps install does it: the customer creates the Secrets.
 $(BUILD)/own-secrets.yaml: deployer/test/form-full.yaml deps
 	@mkdir -p $(BUILD)
 	helm template spacelift $(CHART) --namespace spacelift --values $< \
-		--set-string spacelift.fullnameOverride=spacelift --set credentials.create=false \
+		--set-string spacelift.fullnameOverride=spacelift --set useExistingSecrets=true \
 		--set-string license.token= --set-string registry.password= --set-string encryption.rsaPrivateKey= \
 		--set-string admin.username= --set-string admin.password= > $@
 
@@ -98,7 +98,7 @@ template: $(BUILD)/own-secrets.yaml $(BUILD)/full.yaml $(BUILD)/renamed.yaml $(B
 		$(call deploy_flags,deployer/test/form-full.yaml) --set-string additionalRootCAs=not-a-certificate >/dev/null 2>$(BUILD)/bad-root-cas.err
 	@grep -q 'additionalRootCAs' $(BUILD)/bad-root-cas.err
 	@echo "  ok"
-	@echo "With credentials.create=false: the chart needs no secret values and creates no Secret for them."
+	@echo "With useExistingSecrets=true: the chart needs no secret values and creates no Secret for them."
 	@$(PYTHON) deployer/test/check_render.py --form deployer/test/form-full.yaml --rendered $(BUILD)/own-secrets.yaml --own-secrets
 
 build:

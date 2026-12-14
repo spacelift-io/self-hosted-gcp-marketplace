@@ -429,8 +429,7 @@ By default the chart creates the Secrets with the license, the encryption key, t
 2. In `values.yaml`, remove `license`, `encryption`, `admin` and `registry.password`, and add:
 
    ```yaml
-   credentials:
-     create: false
+   useExistingSecrets: true
    ```
 
 3. Install with the `helm install` command above.
