@@ -411,7 +411,7 @@ kubectl logs --namespace "$NAMESPACE" job/<app name>-deployer
 
 ### First sign-in
 
-1. Open `https://<domain>/admin-login` and sign in with the admin username and password from the install.
+1. Open `https://<domain>/admin-login` and sign in with the admin username and password from the install. More in [Logging in using admin credentials](https://docs.spacelift.io/self-hosted/latest/installing-spacelift/reference-architecture/guides/first-setup#logging-in-using-admin-credentials).
 2. Enter the name of your Spacelift account.
 
 Optional: set up [single sign-on](https://docs.spacelift.io/self-hosted/latest/integrations/single-sign-on), so your team signs in with your identity provider.
