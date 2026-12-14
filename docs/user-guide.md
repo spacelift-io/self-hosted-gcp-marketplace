@@ -24,7 +24,7 @@ The install puts Spacelift into your GKE cluster. The cloud resources around it 
 
 | Part | What it is | Where it runs |
 | --- | --- | --- |
-| **Server** | The web UI, the API, and the connection point for workers (MQTT). 3 replicas. | GKE cluster |
+| **Server** | The web UI, the API, and the connection point for workers. 3 replicas. | GKE cluster |
 | **Drain** | Runs background jobs: webhooks, scheduled tasks, notifications. 3 replicas. | GKE cluster |
 | **Load balancer** | Serves Spacelift over HTTPS on IPv4 and IPv6, with a Let's Encrypt certificate. | Google Cloud, from two Ingresses in the cluster |
 | **Database** | Cloud SQL for PostgreSQL. Holds accounts, stacks, runs and settings. | Google Cloud, from the Terraform module |
