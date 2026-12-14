@@ -53,14 +53,12 @@ $(BUILD)/root-cas.yaml: deployer/test/form-full.yaml deployer/test/root-ca.pem d
 		$(call deploy_flags,$<) --set-file additionalRootCAs=deployer/test/root-ca.pem > $@
 
 # The command-line install with the chart's defaults (useExistingSecrets:
-# true): the full form with every secret value left out, the customer creates
-# the Secrets.
+# true), the customer creates the Secrets. The secret values of the full form
+# stay in: the chart must leave them out of the render.
 $(BUILD)/own-secrets.yaml: deployer/test/form-full.yaml deps
 	@mkdir -p $(BUILD)
 	helm template spacelift $(CHART) --namespace spacelift --values $< \
-		--set-string spacelift.fullnameOverride=spacelift \
-		--set-string license.token= --set-string registry.password= --set-string encryption.rsaPrivateKey= \
-		--set-string admin.username= --set-string admin.password= > $@
+		--set-string spacelift.fullnameOverride=spacelift > $@
 
 # NOTES.txt: helm template doesn't print it, a client dry run does, without a
 # cluster. The console install, the way deploy.sh calls Helm.
@@ -116,7 +114,13 @@ template: $(BUILD)/notes-own-secrets.txt $(BUILD)/notes-renamed.txt $(BUILD)/not
 		$(call deploy_flags,deployer/test/form-full.yaml) --set-string additionalRootCAs=not-a-certificate >/dev/null 2>$(BUILD)/bad-root-cas.err
 	@grep -q 'additionalRootCAs' $(BUILD)/bad-root-cas.err
 	@echo "  ok"
-	@echo "Command-line install (useExistingSecrets: true by default): the chart needs no secret values and creates no Secret for them."
+	@echo "Command-line install (useExistingSecrets: true by default): the chart needs no secret values."
+	@helm template spacelift $(CHART) --namespace spacelift --values deployer/test/form-full.yaml \
+		--set-string spacelift.fullnameOverride=spacelift \
+		--set-string license.token= --set-string registry.password= --set-string encryption.rsaPrivateKey= \
+		--set-string admin.username= --set-string admin.password= >/dev/null
+	@echo "  ok"
+	@echo "Command-line install with the secret values still in the values file: the chart creates no Secret for them and none of them is in the render."
 	@$(PYTHON) deployer/test/check_render.py --form deployer/test/form-full.yaml --rendered $(BUILD)/own-secrets.yaml --own-secrets
 	@echo "NOTES.txt, command-line install: the mode, the Secrets each Deployment reads and the restart command."
 	@grep -qx 'useExistingSecrets: true' $(BUILD)/notes-own-secrets.txt
