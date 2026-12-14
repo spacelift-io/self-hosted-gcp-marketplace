@@ -136,29 +136,32 @@ def check_pods(render):
                 yield "cpu" in set_ and "memory" in set_, f"Deployment {name} container {c['name']} has cpu and memory {kind}"
 
 
-def check_root_cas(render, pem_path):
-    """ADDITIONAL_ROOT_CAS holds the PEM bundle of additionalRootCAs in the
-    format Spacelift reads, and is not set without it."""
+def check_root_cas(render, pem_paths):
+    """ADDITIONAL_ROOT_CAS holds the certificates of additionalRootCAs, one
+    entry each and in order, in the format Spacelift reads, and is not set
+    without them."""
     value = render.get("Secret", "spacelift-shared")["stringData"].get("ADDITIONAL_ROOT_CAS")
-    if pem_path is None:
+    if not pem_paths:
         yield value is None, "ADDITIONAL_ROOT_CAS is not set without additionalRootCAs"
         return
-    with open(pem_path) as f:
-        want = f.read()
+    want = []
+    for path in pem_paths:
+        with open(path) as f:
+            want.append(f.read())
     try:
         entries = json.loads(base64.b64decode(value))["caCertificates"]
         got = [base64.b64decode(e).decode() for e in entries]
     except (TypeError, ValueError, KeyError) as e:
         yield False, f"ADDITIONAL_ROOT_CAS can't be read: {e!r}"
         return
-    yield got == [want], "ADDITIONAL_ROOT_CAS holds the certificates of additionalRootCAs"
+    yield got == want, "ADDITIONAL_ROOT_CAS holds the certificates of additionalRootCAs"
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--form", required=True)
     parser.add_argument("--rendered", required=True)
-    parser.add_argument("--root-cas", help="the PEM file passed as additionalRootCAs, if any")
+    parser.add_argument("--root-cas", nargs="+", help="the PEM files passed as additionalRootCAs, in order")
     args = parser.parse_args()
 
     with open(args.form) as f:
