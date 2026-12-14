@@ -388,7 +388,7 @@ kubectl logs --namespace "$NAMESPACE" job/<app name>-deployer
      password: <admin password>
    ```
 
-   The file holds the license and passwords: keep it private and delete it after the install.
+   The file holds the license and passwords: keep it private and delete it after the install. To keep the file in git instead, move the secrets out of it, see [Secrets outside the values file](#secrets-outside-the-values-file).
 
 3. Install:
 
@@ -400,6 +400,42 @@ kubectl logs --namespace "$NAMESPACE" job/<app name>-deployer
    ```
 
    The app name is `spacelift`, the name of the Helm release.
+
+#### Secrets outside the values file
+
+By default the chart creates the Secrets with the license, the encryption key, the admin login and the registry password from `values.yaml`. If you keep `values.yaml` in git, create these Secrets yourself instead, for example with your secret manager, and leave the values out of the file.
+
+1. Before the install, create two Secrets in the namespace `NAMESPACE`:
+
+   - `spacelift-credentials`, with the keys `LICENSE_TOKEN` (the license), `ENCRYPTION_RSA_PRIVATE_KEY` (the base64-encoded RSA key from step 1), `ADMIN_USERNAME` and `ADMIN_PASSWORD` (the admin login for the [first sign-in](#first-sign-in));
+   - `spacelift-registry`, an image pull secret for `oci.spacelift.io` with the registry username and password.
+
+   To use other names, set them in `registry.pullSecretName` and `spacelift.shared.imagePullSecrets`, and in `spacelift.server.envFrom` and `spacelift.drain.envFrom`.
+
+   With `kubectl`, for example:
+
+   ```shell
+   kubectl create secret generic spacelift-credentials --namespace "$NAMESPACE" \
+     --from-literal=LICENSE_TOKEN=<license> \
+     --from-literal=ENCRYPTION_RSA_PRIVATE_KEY=<base64-encoded RSA key> \
+     --from-literal=ADMIN_USERNAME=<admin username> \
+     --from-literal=ADMIN_PASSWORD=<admin password>
+   kubectl create secret docker-registry spacelift-registry --namespace "$NAMESPACE" \
+     --docker-server=oci.spacelift.io \
+     --docker-username=<registry username> \
+     --docker-password=<registry password>
+   ```
+
+2. In `values.yaml`, remove `license`, `encryption`, `admin` and `registry.password`, and add:
+
+   ```yaml
+   credentials:
+     create: false
+   ```
+
+3. Install with the `helm install` command above.
+
+Helm doesn't manage these two Secrets: change them in your secret manager, then restart the server and the drain (`kubectl rollout restart deployment/<app name>-server deployment/<app name>-drain --namespace <namespace>`). [Deletion](#deletion) doesn't remove them either.
 
 ### After the install
 
@@ -416,7 +452,7 @@ kubectl logs --namespace "$NAMESPACE" job/<app name>-deployer
 
 Optional: set up [single sign-on](https://docs.spacelift.io/self-hosted/latest/integrations/single-sign-on), so your team signs in with your identity provider.
 
-Optional, after SSO works: remove the admin login. Set `admin.username` and `admin.password` to empty values with a [Helm upgrade](#upgrade) of the same version. It takes effect after the server restarts:
+Optional, after SSO works: remove the admin login. Set `admin.username` and `admin.password` to empty values with a [Helm upgrade](#upgrade) of the same version. If you create the Secrets yourself, remove the keys `ADMIN_USERNAME` and `ADMIN_PASSWORD` from `spacelift-credentials` instead. It takes effect after the server restarts:
 
 ```shell
 kubectl rollout restart deployment/<app name>-server --namespace <namespace>
@@ -558,7 +594,8 @@ kubectl delete secret --namespace <namespace> --selector owner=helm,name=<app na
 ### What stays in the namespace
 
 - the Kubernetes service account from step 6, which you created;
-- the TLS Secret `cert`, which cert-manager created.
+- the TLS Secret `cert`, which cert-manager created;
+- with [Secrets outside the values file](#secrets-outside-the-values-file): `spacelift-credentials` and `spacelift-registry`, which you created.
 
 If the namespace holds only Spacelift, `kubectl delete namespace <namespace>` removes them too.
 
