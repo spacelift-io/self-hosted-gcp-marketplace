@@ -70,8 +70,7 @@ properties:
     type: string
     title: Spacelift license
     description: >-
-      Your Spacelift Self-Hosted license. Without a license, only a
-      placeholder is installed and Spacelift does not start.
+      Your Spacelift Self-Hosted license.
     x-google-marketplace:
       type: MASKED_FIELD
 
@@ -173,8 +172,8 @@ properties:
       empty if you manage the certificate in another way.
     default: letsencrypt-prod
 
-  # The form can't require the admin fields: an install without a license (the
-  # placeholder) doesn't need them, same as the encryption key and the registry
+  # The form can't require the admin fields: the verification install has no
+  # license and doesn't need them, same as the encryption key and the registry
   # password. So the chart requires them on the first licensed install only
   # (templates/secrets.yaml).
   admin.username:

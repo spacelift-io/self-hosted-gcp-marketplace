@@ -2,6 +2,8 @@
 
 Google Cloud Marketplace listing for Spacelift Self-Hosted on GKE: the deployer image, the wrapper Helm chart and the install guide.
 
+**Installing Spacelift from Marketplace? See the [user guide](docs/user-guide.md).**
+
 Spacelift Self-Hosted on Marketplace is "bring your own license": you get a license and registry credentials from Spacelift, and the Spacelift images are pulled from `oci.spacelift.io`.
 
 ## How the install works
@@ -11,8 +13,6 @@ Spacelift Self-Hosted on Marketplace is "bring your own license": you get a lice
 3. Marketplace runs the deployer image as a Job in the cluster. The deployer installs the `spacelift-mp` chart with `helm upgrade --install`, so the app is a regular Helm release.
 
 The deployer makes the Application the owner of every object of the install, so deleting the app in the GKE console removes everything. This also covers what a failed install leaves behind. Objects created by a later `helm upgrade` run by hand don't get the owner yet.
-
-Without a license, the deployer installs only a placeholder: the Application resource and a ConfigMap.
 
 ## Layout
 
