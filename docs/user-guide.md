@@ -365,7 +365,7 @@ kubectl logs --namespace "$NAMESPACE" job/<app name>-deployer
      --docker-password=<registry password>
    ```
 
-   To use other names, set them in `registry.pullSecretName` and `spacelift.shared.imagePullSecrets`, and in `spacelift.server.envFrom` and `spacelift.drain.envFrom`.
+   To use other names, set them in `spacelift.shared.imagePullSecrets` for the pull secret, and in `spacelift.server.envFrom` and `spacelift.drain.envFrom` for `spacelift-credentials`.
 
 3. Write the other values into `values.yaml`, with the keys from the table above. The file holds no secrets, so you can keep it in git:
 

@@ -16,8 +16,9 @@ registry:
   server: oci.spacelift.io
   username: spacelift
   password: ""
-  # Name of the image pull secret. With useExistingSecrets: false this chart
-  # creates it from the values above.
+  # Name of the image pull secret that this chart creates from the values above
+  # with useExistingSecrets: false. The pods pull with the Secret named in
+  # spacelift.shared.imagePullSecrets below, so keep the two names the same.
   pullSecretName: spacelift-registry
 
 encryption:
@@ -66,7 +67,8 @@ admin:
 #   ENCRYPTION_RSA_PRIVATE_KEY, and ADMIN_USERNAME and ADMIN_PASSWORD for the
 #   first sign-in. Another name: change it in spacelift.server.envFrom and
 #   spacelift.drain.envFrom below;
-# - the image pull secret registry.pullSecretName for registry.server.
+# - the image pull secret spacelift-registry for registry.server. Another
+#   name: change it in spacelift.shared.imagePullSecrets below.
 # false: this chart creates these Secrets from license, encryption, admin and
 # registry above. The deployer sets it for the install form (deploy.sh).
 useExistingSecrets: true
