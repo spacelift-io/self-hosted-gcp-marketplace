@@ -290,18 +290,18 @@ Install the app in one of two ways: [from the Google Cloud console](#option-1-in
 
 ### The values
 
-The table lists the values the install needs. The first column is the field of the install form in the console, the second is the key in the Helm values file for the command line, and the third says where to get the value. On the command line, the license, the registry username and password, the encryption key and the admin login go into Secrets instead, see [option 2](#option-2-install-from-the-command-line).
+The table lists the values the install needs. The first column is the field of the install form in the console, the second is where the value goes on the command line: a key in the Helm values file, or a key in a Secret you create in [option 2](#option-2-install-from-the-command-line), step 2. The third says where to get the value.
 
 To see the Terraform outputs, run `tofu output -json spacelift` in the module's directory.
 
-| Form field | Values key | Where to get it |
+| Form field | Values key or Secret | Where to get it |
 | --- | --- | --- |
 | Kubernetes service account | `spacelift.serviceAccount.name` | `SERVICE_ACCOUNT` from step 2 |
-| Spacelift license | `license.token` | the license you got from Spacelift |
-| Registry username | `registry.username` | the username for the Spacelift container registry, from Spacelift |
-| Registry password | `registry.password` | the password for the Spacelift container registry, from Spacelift |
+| Spacelift license | Secret `spacelift-credentials`, key `LICENSE_TOKEN` | the license you got from Spacelift |
+| Registry username | pull secret `spacelift-registry` | the username for the Spacelift container registry, from Spacelift |
+| Registry password | pull secret `spacelift-registry` | the password for the Spacelift container registry, from Spacelift |
 | Spacelift domain | `spacelift.shared.serverHostname` | `DOMAIN` from step 2, without `https://` |
-| Encryption key | `encryption.rsaPrivateKey` | the base64-encoded RSA key from step 1 |
+| Encryption key | Secret `spacelift-credentials`, key `ENCRYPTION_RSA_PRIVATE_KEY` | the base64-encoded RSA key from step 1 |
 | Cloud SQL connection name | `spacelift.cloudSqlProxy.dbConnectionName` | Terraform output `db_connection_name` from step 3 |
 | Database name | `database.name` | Terraform output `db_database_name` from step 3 |
 | Database user | `database.user` | Terraform output `backend_service_account_email` from step 3 (the full email works) |
@@ -319,8 +319,8 @@ To see the Terraform outputs, run `tofu output -json spacelift` in the module's 
 | IPv4 address name | `ingress.ipv4AddressName` | Terraform output `gke_public_v4_name` from step 3 |
 | IPv6 address name | `ingress.ipv6AddressName` | Terraform output `gke_public_v6_name` from step 3 |
 | cert-manager ClusterIssuer | `ingress.clusterIssuer` | with Let's Encrypt: the ClusterIssuer from step 7 (`letsencrypt-prod`); with your own certificate: clear the field, which is `letsencrypt-prod` by default, see [TLS](#tls) |
-| Admin username | `admin.username` | a username you choose, for the [first sign-in](#first-sign-in) |
-| Admin password | `admin.password` | a password you choose for that user |
+| Admin username | Secret `spacelift-credentials`, key `ADMIN_USERNAME` | a username you choose, for the [first sign-in](#first-sign-in) |
+| Admin password | Secret `spacelift-credentials`, key `ADMIN_PASSWORD` | a password you choose for that user |
 
 ### Option 1: Install from the Google Cloud console
 
