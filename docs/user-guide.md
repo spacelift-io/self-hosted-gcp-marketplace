@@ -496,7 +496,20 @@ The console has no upgrade button: upgrade from the command line, also if you in
 
    `--reset-then-reuse-values` keeps the values from the install and takes everything else from the new chart. Don't use `--reuse-values`: it keeps the old chart's defaults, and the upgrade fails when the new chart drops a setting.
 
-To go back to the previous version, restore the database backup from step 2, then run `helm rollback <app name> --namespace <namespace>`.
+To go back to the previous version:
+
+1. Stop Spacelift, so the new version does not run its database migrations again during the restore:
+
+   ```shell
+   kubectl scale deployment/<app name>-server deployment/<app name>-drain --replicas 0 --namespace <namespace>
+   ```
+
+2. Restore the database backup from step 2.
+3. Roll back the Helm release. It starts the previous version with its usual number of replicas. `--force-conflicts` lets it take back the replica count that `kubectl scale` changed:
+
+   ```shell
+   helm rollback <app name> --namespace <namespace> --force-conflicts --wait --timeout 15m
+   ```
 
 ## Scaling
 
