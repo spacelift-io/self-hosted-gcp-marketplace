@@ -62,7 +62,23 @@ $(BUILD)/own-secrets.yaml: deployer/test/form-full.yaml deps
 		--set-string license.token= --set-string registry.password= --set-string encryption.rsaPrivateKey= \
 		--set-string admin.username= --set-string admin.password= > $@
 
-template: $(BUILD)/own-secrets.yaml $(BUILD)/full.yaml $(BUILD)/renamed.yaml $(BUILD)/placeholder.yaml $(BUILD)/no-issuer.yaml $(BUILD)/root-cas.yaml
+# NOTES.txt: helm template doesn't print it, a client dry run does, without a
+# cluster. The console install, the way deploy.sh calls Helm.
+$(BUILD)/notes-%.txt: deployer/test/form-%.yaml deps
+	@mkdir -p $(BUILD)
+	helm install $(call form_name,$<) $(CHART) --dry-run=client --namespace $$(sed -n 's/^namespace: //p' $<) \
+		--values $< $(call deploy_flags,$<) | sed -n '/^NOTES:/,$$p' > $@
+
+# The command-line install, as for own-secrets.yaml.
+$(BUILD)/notes-own-secrets.txt: deployer/test/form-full.yaml deps
+	@mkdir -p $(BUILD)
+	helm install spacelift $(CHART) --dry-run=client --namespace spacelift --values $< \
+		--set-string spacelift.fullnameOverride=spacelift \
+		--set-string license.token= --set-string registry.password= --set-string encryption.rsaPrivateKey= \
+		--set-string admin.username= --set-string admin.password= | sed -n '/^NOTES:/,$$p' > $@
+
+template: $(BUILD)/notes-own-secrets.txt $(BUILD)/notes-renamed.txt $(BUILD)/notes-placeholder.txt \
+		$(BUILD)/own-secrets.yaml $(BUILD)/full.yaml $(BUILD)/renamed.yaml $(BUILD)/placeholder.yaml $(BUILD)/no-issuer.yaml $(BUILD)/root-cas.yaml
 	@echo "Without a license: only the Application and the placeholder ConfigMap."
 	@test "$$(grep -c '^kind:' $(BUILD)/placeholder.yaml)" = 2
 	@grep -q '^kind: ConfigMap' $(BUILD)/placeholder.yaml
@@ -102,6 +118,22 @@ template: $(BUILD)/own-secrets.yaml $(BUILD)/full.yaml $(BUILD)/renamed.yaml $(B
 	@echo "  ok"
 	@echo "Command-line install (useExistingSecrets: true by default): the chart needs no secret values and creates no Secret for them."
 	@$(PYTHON) deployer/test/check_render.py --form deployer/test/form-full.yaml --rendered $(BUILD)/own-secrets.yaml --own-secrets
+	@echo "NOTES.txt, command-line install: the mode, the Secrets each Deployment reads and the restart command."
+	@grep -qx 'useExistingSecrets: true' $(BUILD)/notes-own-secrets.txt
+	@grep -qx '  - server: spacelift-shared, spacelift-server, spacelift-credentials' $(BUILD)/notes-own-secrets.txt
+	@grep -qx '  - drain: spacelift-shared, spacelift-drain, spacelift-credentials' $(BUILD)/notes-own-secrets.txt
+	@grep -qx '  - image pull: spacelift-registry' $(BUILD)/notes-own-secrets.txt
+	@grep -qx '  kubectl rollout restart deployment/spacelift-server deployment/spacelift-drain --namespace spacelift' $(BUILD)/notes-own-secrets.txt
+	@echo "  ok"
+	@echo "NOTES.txt, console install: the release and the mode, no restart command, and none of the secret values from the form."
+	@grep -qx 'Spacelift .* is installed as the Helm release sl-prod in the namespace tools.' $(BUILD)/notes-renamed.txt
+	@grep -qx 'useExistingSecrets: false' $(BUILD)/notes-renamed.txt
+	@! grep -q 'rollout restart' $(BUILD)/notes-renamed.txt
+	@! grep -qE 'test-license-token|test-registry-password|dGVzdC1yc2Eta2V5|test-admin-password' $(BUILD)/notes-renamed.txt
+	@echo "  ok"
+	@echo "NOTES.txt without a license: only the placeholder."
+	@grep -qx 'Spacelift is not installed because the license is empty. Only a placeholder is installed.' $(BUILD)/notes-placeholder.txt
+	@echo "  ok"
 
 build:
 	docker buildx build --platform linux/amd64 \
