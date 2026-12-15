@@ -467,6 +467,7 @@ If your certificate authority is private, Spacelift and the workers must trust i
   helm upgrade <app name> deployer/chart/spacelift-mp \
     --namespace <namespace> \
     --reset-then-reuse-values \
+    --force-conflicts \
     --set-file 'additionalRootCAs[0]=<CA certificate file>'
   ```
 
@@ -525,10 +526,13 @@ The console has no upgrade button: upgrade from the command line, also if you in
    helm upgrade <app name> deployer/chart/spacelift-mp \
      --namespace <namespace> \
      --reset-then-reuse-values \
+     --force-conflicts \
      --wait --timeout 15m
    ```
 
    `--reset-then-reuse-values` keeps the values from the install and takes everything else from the new chart. Don't use `--reuse-values`: it keeps the old chart's defaults, and the upgrade fails when the new chart drops a setting.
+
+   `--force-conflicts` lets Helm take back the Ingress rules. cert-manager edits the Ingresses when it gets or renews the certificate, and without this flag the upgrade can fail with `conflict with "cert-manager-challenges"`. The other `helm upgrade` commands in this guide use it for the same reason.
 
 To go back to the previous version:
 
@@ -553,6 +557,7 @@ The server and the drain run 3 replicas each. To change it, upgrade with new val
 helm upgrade <app name> deployer/chart/spacelift-mp \
   --namespace <namespace> \
   --reset-then-reuse-values \
+  --force-conflicts \
   --set spacelift.server.replicaCount=<n> \
   --set spacelift.drain.replicaCount=<n>
 ```
