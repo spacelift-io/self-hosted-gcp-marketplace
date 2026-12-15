@@ -172,23 +172,26 @@ verify-kind:
 
 # One image manifest per tag (no provenance or SBOM index), so the annotation
 # sits on the manifest Google reads.
-RELEASE_FLAGS = --platform linux/amd64 --provenance=false --sbom=false --push \
+release: RELEASE_FLAGS = --platform linux/amd64 --provenance=false --sbom=false --push \
 	--annotation "manifest:com.googleapis.cloudmarketplace.product.service.name=services/$(SERVICE_NAME)"
-# A release always takes its version from Chart.yaml; VERSION on the command
-# line does not change it. To test, point REGISTRY at a test repository.
-override RELEASE_VERSION := $(shell sed -n 's/^version: //p' $(CHART)/Chart.yaml)
-override RELEASE_TRACK := $(shell echo '$(RELEASE_VERSION)' | cut -d. -f1-2)
-RELEASE_IMAGES = $(REGISTRY)/deployer:$(RELEASE_VERSION) $(REGISTRY)/deployer:$(RELEASE_TRACK) $(REGISTRY):$(RELEASE_VERSION) $(REGISTRY):$(RELEASE_TRACK)
 
+# The version always comes from Chart.yaml, never from VERSION: an image built
+# with another version fails at install. To test, set REGISTRY to a test
+# repository.
 release:
-	@test "$$(git describe --tags --exact-match 2>/dev/null)" = "$(RELEASE_VERSION)" \
-		|| { echo "HEAD is not the release tag $(RELEASE_VERSION)"; exit 1; }
-	@test -z "$$(git status --porcelain)" || { echo "The working tree has changes"; exit 1; }
-	docker buildx build $(RELEASE_FLAGS) --build-arg VERSION=$(RELEASE_VERSION) \
-		--file deployer/Dockerfile --tag $(REGISTRY)/deployer:$(RELEASE_VERSION) --tag $(REGISTRY)/deployer:$(RELEASE_TRACK) .
+	@set -e; \
+	version=$$(sed -n 's/^version: //p' $(CHART)/Chart.yaml); \
+	track=$$(echo "$$version" | cut -d. -f1-2); \
+	test "$$(git describe --tags --exact-match 2>/dev/null)" = "$$version" \
+		|| { echo "HEAD is not the release tag $$version"; exit 1; }; \
+	test -z "$$(git status --porcelain)" || { echo "The working tree has changes"; exit 1; }; \
+	set -x; \
+	docker buildx build $(RELEASE_FLAGS) --build-arg VERSION=$$version \
+		--file deployer/Dockerfile --tag $(REGISTRY)/deployer:$$version --tag $(REGISTRY)/deployer:$$track .; \
 	docker buildx build $(RELEASE_FLAGS) \
-		--file deployer/root/Dockerfile --tag $(REGISTRY):$(RELEASE_VERSION) --tag $(REGISTRY):$(RELEASE_TRACK) .
-	@for image in $(RELEASE_IMAGES); do \
+		--file deployer/root/Dockerfile --tag $(REGISTRY):$$version --tag $(REGISTRY):$$track .; \
+	set +x; \
+	for image in $(REGISTRY)/deployer:$$version $(REGISTRY)/deployer:$$track $(REGISTRY):$$version $(REGISTRY):$$track; do \
 		docker buildx imagetools inspect --raw $$image \
 			| $(PYTHON) -c 'import json, sys; m = json.load(sys.stdin); sys.exit(m.get("mediaType") != "application/vnd.oci.image.manifest.v1+json" or (m.get("annotations") or {}).get("com.googleapis.cloudmarketplace.product.service.name") != "services/$(SERVICE_NAME)")' \
 			|| { echo "$$image: not a single image manifest with the service name annotation"; exit 1; }; \
