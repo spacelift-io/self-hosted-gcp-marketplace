@@ -66,7 +66,7 @@ gcloud auth configure-docker us-docker.pkg.dev
 make release
 ```
 
-`make release` refuses to run when the checkout is not the release tag or has changes. It builds with `--provenance=false --sbom=false`, so each tag is a single image manifest that carries the annotation, and checks all four tags after the push.
+`make release` refuses to run when `VERSION` is not the version in `Chart.yaml`, when the checkout is not the release tag, or when it has changes. The deployer fails at install when the two versions differ. It builds with `--provenance=false --sbom=false`, so each tag is a single image manifest that carries the annotation, and checks all four tags after the push.
 
 ## Versions
 

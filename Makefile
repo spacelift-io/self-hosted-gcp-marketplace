@@ -177,6 +177,8 @@ RELEASE_FLAGS = --platform linux/amd64 --provenance=false --sbom=false --push \
 RELEASE_IMAGES = $(REGISTRY)/deployer:$(VERSION) $(REGISTRY)/deployer:$(TRACK) $(REGISTRY):$(VERSION) $(REGISTRY):$(TRACK)
 
 release:
+	@test "$(VERSION)" = "$$(sed -n 's/^version: //p' $(CHART)/Chart.yaml)" \
+		|| { echo "VERSION $(VERSION) does not match the version in $(CHART)/Chart.yaml"; exit 1; }
 	@test "$$(git describe --tags --exact-match 2>/dev/null)" = "$(VERSION)" \
 		|| { echo "HEAD is not the release tag $(VERSION)"; exit 1; }
 	@test -z "$$(git status --porcelain)" || { echo "The working tree has changes"; exit 1; }
