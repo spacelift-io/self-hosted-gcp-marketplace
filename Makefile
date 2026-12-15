@@ -174,18 +174,20 @@ verify-kind:
 # sits on the manifest Google reads.
 RELEASE_FLAGS = --platform linux/amd64 --provenance=false --sbom=false --push \
 	--annotation "manifest:com.googleapis.cloudmarketplace.product.service.name=services/$(SERVICE_NAME)"
-RELEASE_IMAGES = $(REGISTRY)/deployer:$(VERSION) $(REGISTRY)/deployer:$(TRACK) $(REGISTRY):$(VERSION) $(REGISTRY):$(TRACK)
+# A release always takes its version from Chart.yaml; VERSION on the command
+# line does not change it. To test, point REGISTRY at a test repository.
+override RELEASE_VERSION := $(shell sed -n 's/^version: //p' $(CHART)/Chart.yaml)
+override RELEASE_TRACK := $(shell echo '$(RELEASE_VERSION)' | cut -d. -f1-2)
+RELEASE_IMAGES = $(REGISTRY)/deployer:$(RELEASE_VERSION) $(REGISTRY)/deployer:$(RELEASE_TRACK) $(REGISTRY):$(RELEASE_VERSION) $(REGISTRY):$(RELEASE_TRACK)
 
 release:
-	@test "$(VERSION)" = "$$(sed -n 's/^version: //p' $(CHART)/Chart.yaml)" \
-		|| { echo "VERSION $(VERSION) does not match the version in $(CHART)/Chart.yaml"; exit 1; }
-	@test "$$(git describe --tags --exact-match 2>/dev/null)" = "$(VERSION)" \
-		|| { echo "HEAD is not the release tag $(VERSION)"; exit 1; }
+	@test "$$(git describe --tags --exact-match 2>/dev/null)" = "$(RELEASE_VERSION)" \
+		|| { echo "HEAD is not the release tag $(RELEASE_VERSION)"; exit 1; }
 	@test -z "$$(git status --porcelain)" || { echo "The working tree has changes"; exit 1; }
-	docker buildx build $(RELEASE_FLAGS) --build-arg VERSION=$(VERSION) \
-		--file deployer/Dockerfile --tag $(REGISTRY)/deployer:$(VERSION) --tag $(REGISTRY)/deployer:$(TRACK) .
+	docker buildx build $(RELEASE_FLAGS) --build-arg VERSION=$(RELEASE_VERSION) \
+		--file deployer/Dockerfile --tag $(REGISTRY)/deployer:$(RELEASE_VERSION) --tag $(REGISTRY)/deployer:$(RELEASE_TRACK) .
 	docker buildx build $(RELEASE_FLAGS) \
-		--file deployer/root/Dockerfile --tag $(REGISTRY):$(VERSION) --tag $(REGISTRY):$(TRACK) .
+		--file deployer/root/Dockerfile --tag $(REGISTRY):$(RELEASE_VERSION) --tag $(REGISTRY):$(RELEASE_TRACK) .
 	@for image in $(RELEASE_IMAGES); do \
 		docker buildx imagetools inspect --raw $$image \
 			| $(PYTHON) -c 'import json, sys; m = json.load(sys.stdin); sys.exit(m.get("mediaType") != "application/vnd.oci.image.manifest.v1+json" or (m.get("annotations") or {}).get("com.googleapis.cloudmarketplace.product.service.name") != "services/$(SERVICE_NAME)")' \
