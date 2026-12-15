@@ -26,6 +26,7 @@ deployer/
   data-test/schema.yaml  test values for the form, used only by the test install
   tester/                the tester of the test install: checks the placeholder
   test/                  install forms with fake values for local checks
+  root/Dockerfile        the image at the root of the listing's repository; holds only LICENSE
 ```
 
 ## Development
@@ -54,6 +55,18 @@ Pulling the base image and `mpdev` from `gcr.io` needs a Google login: `gcloud a
 Every pull request runs `make test`. When the repo has a Google login set up for GitHub Actions (the `GCP_WORKLOAD_IDENTITY_PROVIDER` and `GCP_SERVICE_ACCOUNT` variables, for Workload Identity Federation), it also runs `make build` and `make verify-kind`.
 
 [Renovate](https://docs.renovatebot.com/) (`.github/renovate.json`, run by `.github/workflows/renovate.yaml`) opens a pull request when a new `spacelift-self-hosted` chart is released. The pull request moves the chart dependency, `Chart.lock`, `version` and `appVersion` to the new Self-Hosted version, and requests a review from the `self-hosted` team. Once someone approves it, GitHub auto-merge merges it after the required checks pass. It also keeps the GitHub Actions up to date, with one pull request for all of them that is merged the same way. Google's images on `gcr.io/cloud-marketplace-tools` are updated by hand.
+
+## Release images
+
+Each release pushes two images to `us-docker.pkg.dev/spacelift-public/spacelift-gcp-kubernetes-byol`: the deployer (`/deployer`) and the image at the root of the repository, which Google Cloud Marketplace expects for every Kubernetes app. Both get two tags, the track and the version (`7.4` and `7.4.0`), and the product's service name annotation in the manifest. Push them from a clean checkout of the release tag:
+
+```shell
+git checkout 7.4.0
+gcloud auth configure-docker us-docker.pkg.dev
+make release
+```
+
+`make release` takes the version from `Chart.yaml` and refuses to run when the checkout is not the release tag or has changes. To try it out, set `REGISTRY` to a test repository. It builds with `--provenance=false --sbom=false`, so each tag is a single image manifest that carries the annotation, and checks all four tags after the push.
 
 ## Versions
 
