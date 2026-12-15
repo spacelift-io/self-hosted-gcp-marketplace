@@ -13,7 +13,10 @@
 
 CHART    := deployer/chart/spacelift-mp
 VERSION  ?= $(shell sed -n 's/^version: //p' $(CHART)/Chart.yaml)
-REGISTRY ?= us-docker.pkg.dev/spacelift-public/spacelift-gcp-kubernetes-byol
+# The listing's repository: the Artifact Registry repository, then the product.
+# Artifact Registry needs an image name after the repository, so the root
+# image cannot sit at the repository itself.
+REGISTRY ?= us-docker.pkg.dev/spacelift-public/spacelift-gcp-kubernetes-byol/spacelift-gcp-kubernetes-byol
 DEPLOYER_IMAGE ?= $(REGISTRY)/deployer:$(VERSION)
 # The release track: the minor version (7.4 for 7.4.0 and 7.4.0-gcp.1).
 TRACK    := $(shell echo '$(VERSION)' | cut -d. -f1-2)
