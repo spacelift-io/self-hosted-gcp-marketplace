@@ -26,6 +26,7 @@ deployer/
   data-test/schema.yaml  test values for the form, used only by the test install
   tester/                the tester of the test install: checks the placeholder
   test/                  install forms with fake values for local checks
+  root/Dockerfile        the image at the root of the listing's repository; holds only LICENSE
 ```
 
 ## Development
@@ -54,6 +55,25 @@ Pulling the base image and `mpdev` from `gcr.io` needs a Google login: `gcloud a
 Every pull request runs `make test`. When the repo has a Google login set up for GitHub Actions (the `GCP_WORKLOAD_IDENTITY_PROVIDER` and `GCP_SERVICE_ACCOUNT` variables, for Workload Identity Federation), it also runs `make build` and `make verify-kind`.
 
 [Renovate](https://docs.renovatebot.com/) (`.github/renovate.json`, run by `.github/workflows/renovate.yaml`) opens a pull request when a new `spacelift-self-hosted` chart is released. The pull request moves the chart dependency, `Chart.lock`, `version` and `appVersion` to the new Self-Hosted version, and requests a review from the `self-hosted` team. Once someone approves it, GitHub auto-merge merges it after the required checks pass. It also keeps the GitHub Actions up to date, with one pull request for all of them that is merged the same way. Google's images on `gcr.io/cloud-marketplace-tools` are updated by hand.
+
+## Release images
+
+Each release pushes two images to `us-docker.pkg.dev/spacelift-public/spacelift-gcp-kubernetes-byol`: the deployer (`/deployer`) and the image at the root of the repository, which Google Cloud Marketplace expects for every Kubernetes app. Both get two tags, the track and the version (`7.4` and `7.4.0`), and the product's service name annotation in the manifest. Build them from the release tag:
+
+```shell
+V=7.4.0; T=7.4
+R=us-docker.pkg.dev/spacelift-public/spacelift-gcp-kubernetes-byol
+ANN="manifest:com.googleapis.cloudmarketplace.product.service.name=services/spacelift-gcp-kubernetes-byol.endpoints.spacelift-public.cloud.goog"
+
+docker buildx build --platform linux/amd64 --build-arg VERSION=$V \
+  --file deployer/Dockerfile --tag $R/deployer:$V --tag $R/deployer:$T \
+  --annotation "$ANN" --provenance=false --sbom=false --push .
+docker buildx build --platform linux/amd64 \
+  --file deployer/root/Dockerfile --tag $R:$V --tag $R:$T \
+  --annotation "$ANN" --provenance=false --sbom=false --push .
+```
+
+`--provenance=false --sbom=false` keeps each tag a single image manifest, so the annotation sits on the manifest Google reads. Check it with `docker buildx imagetools inspect --raw $R/deployer:$V`.
 
 ## Versions
 
