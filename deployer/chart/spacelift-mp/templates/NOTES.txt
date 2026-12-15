@@ -1,0 +1,40 @@
+{{- /*
+Printed by helm install, helm upgrade and helm status, and in the log of the
+deployer Job. It names the Secrets the pods read, never their values, so
+support can ask for helm status instead of helm get values.
+*/ -}}
+{{- if .Values.installSpacelift }}
+{{- $ns := .Release.Namespace }}
+{{- $name := include "spacelift.fullname" .Subcharts.spacelift }}
+Spacelift {{ .Chart.AppVersion }} is installed as the Helm release {{ .Release.Name }} in the namespace {{ $ns }}.
+
+useExistingSecrets: {{ .Values.useExistingSecrets }}
+{{- if .Values.useExistingSecrets }}
+You created spacelift-credentials and the pull secret yourself. Helm doesn't manage them.
+{{- else }}
+This chart creates spacelift-credentials and the pull secret from the values.
+{{- end }}
+
+The pods read these Secrets:
+{{- range $part := list "server" "drain" "vcsGateway" }}
+{{- $values := index $.Values.spacelift $part }}
+{{- if or (ne $part "vcsGateway") $values.enabled }}
+{{- $refs := list }}
+{{- with $.Values.spacelift.shared.secretRef }}{{ $refs = append $refs . }}{{ end }}
+{{- with $values.secretRef }}{{ $refs = append $refs . }}{{ end }}
+{{- range $values.envFrom }}{{ with .secretRef }}{{ $refs = append $refs .name }}{{ end }}{{ end }}
+  - {{ $part }}: {{ join ", " $refs }}
+{{- end }}
+{{- end }}
+  - image pull: {{ range $i, $s := .Values.spacelift.shared.imagePullSecrets }}{{ if $i }}, {{ end }}{{ $s.name }}{{ end }}
+
+To list the keys of a Secret, without the values:
+  kubectl describe secret --namespace {{ $ns }} <Secret name>
+{{- if .Values.useExistingSecrets }}
+
+After you change a Secret, restart the pods that read it:
+  kubectl rollout restart deployment/{{ $name }}-server deployment/{{ $name }}-drain {{- if .Values.spacelift.vcsGateway.enabled }} deployment/{{ $name }}-vcs-gateway{{ end }} --namespace {{ $ns }}
+{{- end }}
+{{- else }}
+Spacelift is not installed because the license is empty. Only a placeholder is installed.
+{{- end }}

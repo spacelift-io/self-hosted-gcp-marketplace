@@ -16,7 +16,9 @@ registry:
   server: oci.spacelift.io
   username: spacelift
   password: ""
-  # Name of the image pull secret this chart creates from the values above.
+  # Name of the image pull secret that this chart creates from the values above
+  # with useExistingSecrets: false. The pods pull with the Secret named in
+  # spacelift.shared.imagePullSecrets below, so keep the two names the same.
   pullSecretName: spacelift-registry
 
 encryption:
@@ -54,6 +56,22 @@ ingress:
 admin:
   username: ""
   password: ""
+
+# Take the license, the encryption key, the admin login and the registry
+# password from Secrets that already exist in the release namespace.
+# true (the default, for the command-line install): you create them before the
+# install, for example with a secret manager, so these values never go into a
+# values file or the Helm release. The chart leaves license, encryption, admin
+# and registry.password out and uses:
+# - the Secret spacelift-credentials with the keys LICENSE_TOKEN,
+#   ENCRYPTION_RSA_PRIVATE_KEY, and ADMIN_USERNAME and ADMIN_PASSWORD for the
+#   first sign-in. Another name: change it in spacelift.server.envFrom and
+#   spacelift.drain.envFrom below;
+# - the image pull secret spacelift-registry for registry.server. Another
+#   name: change it in spacelift.shared.imagePullSecrets below.
+# false: this chart creates these Secrets from license, encryption, admin and
+# registry above. The deployer sets it for the install form (deploy.sh).
+useExistingSecrets: true
 
 # Root CA certificates that Spacelift trusts on top of the public ones, one PEM
 # certificate per item, for example of a private certificate authority that
@@ -104,8 +122,14 @@ spacelift:
     launcherImage:
       enabled: true
 
+  # The server and the drain read spacelift-shared, their own Secret and
+  # spacelift-credentials (templates/secrets.yaml). The VCS Gateway runs the
+  # same backend, so it reads spacelift-credentials too; it is off by default.
   server:
     secretRef: spacelift-server
+    envFrom:
+      - secretRef:
+          name: spacelift-credentials
     podLabels:
       goog-partner-solution: isol_plb32_001kf00001dgv6liav_j4ogkpsbgbi4elkodchyxrpwapwswpd
     resources:
@@ -115,12 +139,20 @@ spacelift:
 
   drain:
     secretRef: spacelift-drain
+    envFrom:
+      - secretRef:
+          name: spacelift-credentials
     podLabels:
       goog-partner-solution: isol_plb32_001kf00001dgv6liav_j4ogkpsbgbi4elkodchyxrpwapwswpd
     resources:
       limits:
         cpu: "1"
         memory: 1Gi
+
+  vcsGateway:
+    envFrom:
+      - secretRef:
+          name: spacelift-credentials
 
   # Marketplace creates or picks the service account (the form field
   # spacelift.serviceAccount.name); the chart must not create one. The empty

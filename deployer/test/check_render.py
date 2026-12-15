@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Checks the chart rendered for a full install (make template).
 
-Usage: check_render.py --form <form.yaml> --rendered <helm template output>
+Usage: check_render.py --form <form.yaml> --rendered <helm template output> [--own-secrets]
 
 The form is the install form the chart was rendered with. Each check prints
 what it found; the script exits 1 if any check fails.
@@ -78,8 +78,6 @@ def check(form, render):
 
     # The pods run as the service account from the form, with the pull secret.
     yield not render.of_kind("ServiceAccount"), "the chart creates no ServiceAccount"
-    pull_secret = render.get("Secret", "spacelift-registry")
-    yield pull_secret is not None and pull_secret["type"] == "kubernetes.io/dockerconfigjson", "the pull secret spacelift-registry exists"
     service_account = get(form, "spacelift.serviceAccount.name")
     for o in render.of_kind("Deployment"):
         pod = o["spec"]["template"]["spec"]
@@ -87,8 +85,16 @@ def check(form, render):
         pull_secrets = [s["name"] for s in pod.get("imagePullSecrets", [])]
         yield "spacelift-registry" in pull_secrets, f"Deployment {o['metadata']['name']} pulls with {pull_secrets}"
 
+    # The server and the drain read the settings and the credentials.
+    for o in render.of_kind("Deployment"):
+        for c in o["spec"]["template"]["spec"]["containers"]:
+            if c["name"] == "cloud-sql-proxy":
+                continue
+            refs = [e["secretRef"]["name"] for e in c.get("envFrom", []) if "secretRef" in e]
+            own = f"spacelift-{c['name']}"
+            yield refs == ["spacelift-shared", own, "spacelift-credentials"], f"Deployment {o['metadata']['name']} container {c['name']} reads the Secrets {refs}"
+
     # The form values reach spacelift-shared.
-    yield shared["LICENSE_TOKEN"] == form["license"]["token"], "LICENSE_TOKEN is the license from the form"
     # Cloud SQL's IAM user is the service account email without ".gserviceaccount.com".
     user = form["database"]["user"].removesuffix(".gserviceaccount.com")
     user = urllib.parse.quote(user, safe="")
@@ -116,6 +122,43 @@ def check(form, render):
     for o in render.of_kind("Ingress"):
         hosts = [rule["host"] for rule in o["spec"]["rules"]]
         yield hosts == [domain], f"Ingress {o['metadata']['name']} serves {hosts}"
+
+
+SECRET_KEYS = ["LICENSE_TOKEN", "ENCRYPTION_RSA_PRIVATE_KEY", "ADMIN_USERNAME", "ADMIN_PASSWORD"]
+
+
+def check_credentials(form, render):
+    """The chart creates spacelift-credentials and the pull secret from the form,
+    and keeps the secret values out of spacelift-shared."""
+    shared = render.get("Secret", "spacelift-shared")["stringData"]
+    for key in SECRET_KEYS:
+        yield key not in shared, f"{key} is not in spacelift-shared"
+    credentials = render.get("Secret", "spacelift-credentials")
+    if credentials is None:
+        yield False, "no Secret spacelift-credentials"
+        return
+    got = credentials["stringData"]
+    want = {
+        "LICENSE_TOKEN": form["license"]["token"],
+        "ENCRYPTION_RSA_PRIVATE_KEY": form["encryption"]["rsaPrivateKey"],
+        "ADMIN_USERNAME": form["admin"]["username"],
+        "ADMIN_PASSWORD": form["admin"]["password"],
+    }
+    yield got == want, f"spacelift-credentials holds {sorted(got)} from the form"
+    pull_secret = render.get("Secret", "spacelift-registry")
+    yield pull_secret is not None and pull_secret["type"] == "kubernetes.io/dockerconfigjson", "the pull secret spacelift-registry exists"
+
+
+def check_own_secrets(form, render, rendered_text):
+    """With useExistingSecrets=true the chart creates neither Secret, and no
+    secret value of the form is in the render."""
+    yield render.get("Secret", "spacelift-credentials") is None, "the chart creates no Secret spacelift-credentials"
+    yield render.get("Secret", "spacelift-registry") is None, "the chart creates no pull secret spacelift-registry"
+    shared = render.get("Secret", "spacelift-shared")["stringData"]
+    for key in SECRET_KEYS:
+        yield key not in shared, f"{key} is not in spacelift-shared"
+    for path in ["license.token", "registry.password", "encryption.rsaPrivateKey", "admin.password"]:
+        yield get(form, path) not in rendered_text, f"the value of {path} is not in the render"
 
 
 TRACKING_LABEL = ("goog-partner-solution", "isol_plb32_001kf00001dgv6liav_j4ogkpsbgbi4elkodchyxrpwapwswpd")
@@ -162,14 +205,19 @@ def main():
     parser.add_argument("--form", required=True)
     parser.add_argument("--rendered", required=True)
     parser.add_argument("--root-cas", nargs="+", help="the PEM files passed as additionalRootCAs, in order")
+    parser.add_argument("--own-secrets", action="store_true",
+                        help="rendered with useExistingSecrets=true and the secret values left out")
     args = parser.parse_args()
 
     with open(args.form) as f:
         form = yaml.safe_load(f)
+    with open(args.rendered) as f:
+        rendered_text = f.read()
     failed = 0
     render = Render(args.rendered)
+    credentials = check_own_secrets(form, render, rendered_text) if args.own_secrets else check_credentials(form, render)
     for ok, message in itertools.chain(
-        check(form, render), check_pods(render), check_root_cas(render, args.root_cas)
+        check(form, render), credentials, check_pods(render), check_root_cas(render, args.root_cas)
     ):
         print(f"  {'ok  ' if ok else 'FAIL'} {message}")
         failed += not ok

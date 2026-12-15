@@ -290,18 +290,18 @@ Install the app in one of two ways: [from the Google Cloud console](#option-1-in
 
 ### The values
 
-The table lists the values the install needs. The first column is the field of the install form in the console, the second is the key in the Helm values file for the command line, and the third says where to get the value.
+The table lists the values the install needs. The first column is the field of the install form in the console, the second is where the value goes on the command line: a key in the Helm values file, or a key in a Secret you create in [option 2](#option-2-install-from-the-command-line), step 2. The third says where to get the value.
 
 To see the Terraform outputs, run `tofu output -json spacelift` in the module's directory.
 
-| Form field | Values key | Where to get it |
+| Form field | Values key or Secret | Where to get it |
 | --- | --- | --- |
 | Kubernetes service account | `spacelift.serviceAccount.name` | `SERVICE_ACCOUNT` from step 2 |
-| Spacelift license | `license.token` | the license you got from Spacelift |
-| Registry username | `registry.username` | the username for the Spacelift container registry, from Spacelift |
-| Registry password | `registry.password` | the password for the Spacelift container registry, from Spacelift |
+| Spacelift license | Secret `spacelift-credentials`, key `LICENSE_TOKEN` | the license you got from Spacelift |
+| Registry username | pull secret `spacelift-registry` | the username for the Spacelift container registry, from Spacelift |
+| Registry password | pull secret `spacelift-registry` | the password for the Spacelift container registry, from Spacelift |
 | Spacelift domain | `spacelift.shared.serverHostname` | `DOMAIN` from step 2, without `https://` |
-| Encryption key | `encryption.rsaPrivateKey` | the base64-encoded RSA key from step 1 |
+| Encryption key | Secret `spacelift-credentials`, key `ENCRYPTION_RSA_PRIVATE_KEY` | the base64-encoded RSA key from step 1 |
 | Cloud SQL connection name | `spacelift.cloudSqlProxy.dbConnectionName` | Terraform output `db_connection_name` from step 3 |
 | Database name | `database.name` | Terraform output `db_database_name` from step 3 |
 | Database user | `database.user` | Terraform output `backend_service_account_email` from step 3 (the full email works) |
@@ -319,8 +319,8 @@ To see the Terraform outputs, run `tofu output -json spacelift` in the module's 
 | IPv4 address name | `ingress.ipv4AddressName` | Terraform output `gke_public_v4_name` from step 3 |
 | IPv6 address name | `ingress.ipv6AddressName` | Terraform output `gke_public_v6_name` from step 3 |
 | cert-manager ClusterIssuer | `ingress.clusterIssuer` | with Let's Encrypt: the ClusterIssuer from step 7 (`letsencrypt-prod`); with your own certificate: clear the field, which is `letsencrypt-prod` by default, see [TLS](#tls) |
-| Admin username | `admin.username` | a username you choose, for the [first sign-in](#first-sign-in) |
-| Admin password | `admin.password` | a password you choose for that user |
+| Admin username | Secret `spacelift-credentials`, key `ADMIN_USERNAME` | a username you choose, for the [first sign-in](#first-sign-in) |
+| Admin password | Secret `spacelift-credentials`, key `ADMIN_PASSWORD` | a password you choose for that user |
 
 ### Option 1: Install from the Google Cloud console
 
@@ -346,7 +346,28 @@ kubectl logs --namespace "$NAMESPACE" job/<app name>-deployer
    helm dependency build deployer/chart/spacelift-mp
    ```
 
-2. Write the values into `values.yaml`, with the keys from the table above:
+2. Create two Secrets in the namespace `NAMESPACE`, for example with your secret manager. The license, the encryption key, the admin login and the registry password go only into them, not into the values file:
+
+   - `spacelift-credentials`, with the keys `LICENSE_TOKEN` (the license), `ENCRYPTION_RSA_PRIVATE_KEY` (the base64-encoded RSA key from step 1), `ADMIN_USERNAME` and `ADMIN_PASSWORD` (a username and password you choose for the [first sign-in](#first-sign-in));
+   - `spacelift-registry`, an image pull secret for `oci.spacelift.io` with the registry username and password.
+
+   With `kubectl`, for example. These commands leave the values in your shell history:
+
+   ```shell
+   kubectl create secret generic spacelift-credentials --namespace "$NAMESPACE" \
+     --from-literal=LICENSE_TOKEN=<license> \
+     --from-literal=ENCRYPTION_RSA_PRIVATE_KEY=<base64-encoded RSA key> \
+     --from-literal=ADMIN_USERNAME=<admin username> \
+     --from-literal=ADMIN_PASSWORD=<admin password>
+   kubectl create secret docker-registry spacelift-registry --namespace "$NAMESPACE" \
+     --docker-server=oci.spacelift.io \
+     --docker-username=<registry username> \
+     --docker-password=<registry password>
+   ```
+
+   To use other names, set them in `spacelift.shared.imagePullSecrets` for the pull secret, and in `spacelift.server.envFrom` and `spacelift.drain.envFrom` for `spacelift-credentials`.
+
+3. Write the other values into `values.yaml`, with the keys from the table above. The file holds no secrets, so you can keep it in git:
 
    ```yaml
    spacelift:
@@ -356,13 +377,6 @@ kubectl logs --namespace "$NAMESPACE" job/<app name>-deployer
        serverHostname: <domain>
      cloudSqlProxy:
        dbConnectionName: <db_connection_name>
-   license:
-     token: <license>
-   registry:
-     username: <registry username>
-     password: <registry password>
-   encryption:
-     rsaPrivateKey: <base64-encoded RSA key>
    database:
      name: <db_database_name>
      user: <backend_service_account_email>
@@ -383,14 +397,9 @@ kubectl logs --namespace "$NAMESPACE" job/<app name>-deployer
      ipv4AddressName: <gke_public_v4_name>
      ipv6AddressName: <gke_public_v6_name>
      clusterIssuer: letsencrypt-prod  # "" with your own certificate
-   admin:
-     username: <admin username>
-     password: <admin password>
    ```
 
-   The file holds the license and passwords: keep it private and delete it after the install.
-
-3. Install:
+4. Install:
 
    ```shell
    helm install spacelift deployer/chart/spacelift-mp \
@@ -400,6 +409,12 @@ kubectl logs --namespace "$NAMESPACE" job/<app name>-deployer
    ```
 
    The app name is `spacelift`, the name of the Helm release.
+
+Helm doesn't manage the two Secrets from step 2. To change a value, change it in the Secret, then restart the server and the drain:
+
+```shell
+kubectl rollout restart deployment/<app name>-server deployment/<app name>-drain --namespace <namespace>
+```
 
 ### After the install
 
@@ -416,7 +431,7 @@ kubectl logs --namespace "$NAMESPACE" job/<app name>-deployer
 
 Optional: set up [single sign-on](https://docs.spacelift.io/self-hosted/latest/integrations/single-sign-on), so your team signs in with your identity provider.
 
-Optional, after SSO works: remove the admin login. Set `admin.username` and `admin.password` to empty values with a [Helm upgrade](#upgrade) of the same version. It takes effect after the server restarts:
+Optional, after SSO works: remove the admin login. If you installed from the console, set `admin.username` and `admin.password` to empty values with a [Helm upgrade](#upgrade) of the same version. If you installed from the command line, remove the keys `ADMIN_USERNAME` and `ADMIN_PASSWORD` from the Secret `spacelift-credentials`. It takes effect after the server restarts:
 
 ```shell
 kubectl rollout restart deployment/<app name>-server --namespace <namespace>
@@ -566,7 +581,8 @@ kubectl delete secret --namespace <namespace> --selector owner=helm,name=<app na
 ### What stays in the namespace
 
 - the Kubernetes service account from step 6, which you created;
-- the TLS Secret `cert`, which cert-manager created.
+- the TLS Secret `cert`, which cert-manager created;
+- with an install from the command line: the Secrets `spacelift-credentials` and `spacelift-registry`, which you created.
 
 If the namespace holds only Spacelift, `kubectl delete namespace <namespace>` removes them too.
 
@@ -583,5 +599,6 @@ The database, the buckets and the IP addresses stay, so you can install again on
 - **The app is marked as failed.** Read the installer Job's log: `kubectl logs --namespace <namespace> job/<app name>-deployer`. It lists the containers that did not start and why.
   - `ImagePullBackOff` with `401 Unauthorized` from `oci.spacelift.io`: the registry username or password is wrong.
   - Errors from Cloud SQL or Cloud Storage: check the service account annotation (`iam.gke.io/gcp-service-account`) and the database grants.
+- **`helm install` from the command line waits and times out, the pods show `CreateContainerConfigError`.** The Secret `spacelift-credentials` from [option 2](#option-2-install-from-the-command-line), step 2, is missing or has another name: `kubectl describe pod --namespace <namespace> <pod>` shows `secret "spacelift-credentials" not found`. Create it, and the pods start by themselves. If the pull secret `spacelift-registry` is missing, the pods show `ImagePullBackOff` instead, with `Unable to retrieve some image pull secrets` in their events.
 - **404 or an invalid certificate right after the install.** Wait 10 minutes: the load balancer and the certificate take that long. Then check the certificate. With cert-manager: `kubectl describe certificate --namespace <namespace>`. With your own certificate: check that the Secret `cert` holds a certificate for the Spacelift domain.
 - **A reinstall shows the old stacks and settings.** This is expected. Deleting the app doesn't touch Cloud SQL and the buckets, so a new install uses the same data. To start from scratch, delete the cloud resources too (see [Deletion](#deletion)).
