@@ -5,6 +5,9 @@
 #   make build    build the deployer image for linux/amd64
 #   make verify   run `mpdev verify` with the built image on the current cluster
 #   make verify-kind  the same on a new kind cluster, deleted after the run (CI)
+#   make release  build the deployer and the root image and push them to
+#                 $(REGISTRY) with the track and version tags; run it from a
+#                 clean checkout of the release tag
 #
 # Needs: helm 4, python3 with PyYAML (for the render checks), docker (for build).
 
@@ -12,10 +15,14 @@ CHART    := deployer/chart/spacelift-mp
 VERSION  ?= $(shell sed -n 's/^version: //p' $(CHART)/Chart.yaml)
 REGISTRY ?= us-docker.pkg.dev/spacelift-public/spacelift-gcp-kubernetes-byol
 DEPLOYER_IMAGE ?= $(REGISTRY)/deployer:$(VERSION)
+# The release track: the minor version (7.4 for 7.4.0 and 7.4.0-gcp.1).
+TRACK    := $(shell echo '$(VERSION)' | cut -d. -f1-2)
+# Every image we push carries the product's service name in its manifest.
+SERVICE_NAME := spacelift-gcp-kubernetes-byol.endpoints.spacelift-public.cloud.goog
 PYTHON   ?= python3
 BUILD    := build
 
-.PHONY: test deps lint template build verify verify-kind
+.PHONY: test deps lint template build verify verify-kind release
 
 test: lint template
 
@@ -162,3 +169,24 @@ verify:
 # a login to gcr.io. CI runs this on every pull request.
 verify-kind:
 	deployer/test/kind-verify.sh $(DEPLOYER_IMAGE)
+
+# One image manifest per tag (no provenance or SBOM index), so the annotation
+# sits on the manifest Google reads.
+RELEASE_FLAGS = --platform linux/amd64 --provenance=false --sbom=false --push \
+	--annotation "manifest:com.googleapis.cloudmarketplace.product.service.name=services/$(SERVICE_NAME)"
+RELEASE_IMAGES = $(REGISTRY)/deployer:$(VERSION) $(REGISTRY)/deployer:$(TRACK) $(REGISTRY):$(VERSION) $(REGISTRY):$(TRACK)
+
+release:
+	@test "$$(git describe --tags --exact-match 2>/dev/null)" = "$(VERSION)" \
+		|| { echo "HEAD is not the release tag $(VERSION)"; exit 1; }
+	@test -z "$$(git status --porcelain)" || { echo "The working tree has changes"; exit 1; }
+	docker buildx build $(RELEASE_FLAGS) --build-arg VERSION=$(VERSION) \
+		--file deployer/Dockerfile --tag $(REGISTRY)/deployer:$(VERSION) --tag $(REGISTRY)/deployer:$(TRACK) .
+	docker buildx build $(RELEASE_FLAGS) \
+		--file deployer/root/Dockerfile --tag $(REGISTRY):$(VERSION) --tag $(REGISTRY):$(TRACK) .
+	@for image in $(RELEASE_IMAGES); do \
+		docker buildx imagetools inspect --raw $$image \
+			| $(PYTHON) -c 'import json, sys; m = json.load(sys.stdin); sys.exit(m.get("mediaType") != "application/vnd.oci.image.manifest.v1+json" or (m.get("annotations") or {}).get("com.googleapis.cloudmarketplace.product.service.name") != "services/$(SERVICE_NAME)")' \
+			|| { echo "$$image: not a single image manifest with the service name annotation"; exit 1; }; \
+		echo "$$image: ok"; \
+	done
