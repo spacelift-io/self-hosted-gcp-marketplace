@@ -170,25 +170,23 @@ verify:
 verify-kind:
 	deployer/test/kind-verify.sh $(DEPLOYER_IMAGE)
 
-# One image manifest per tag (no provenance or SBOM index), so the annotation
-# sits on the manifest Google reads.
-release: RELEASE_FLAGS = --platform linux/amd64 --provenance=false --sbom=false --push \
-	--annotation "manifest:com.googleapis.cloudmarketplace.product.service.name=services/$(SERVICE_NAME)"
-
 # The version always comes from Chart.yaml, never from VERSION: an image built
 # with another version fails at install. To test, set REGISTRY to a test
-# repository.
+# repository. The images are built without provenance and SBOM, so each tag is
+# one image manifest and the annotation sits on the manifest Google reads.
 release:
 	@set -e; \
 	version=$$(sed -n 's/^version: //p' $(CHART)/Chart.yaml); \
 	track=$$(echo "$$version" | cut -d. -f1-2); \
+	flags="--platform linux/amd64 --provenance=false --sbom=false --push \
+		--annotation manifest:com.googleapis.cloudmarketplace.product.service.name=services/$(SERVICE_NAME)"; \
 	test "$$(git describe --tags --exact-match 2>/dev/null)" = "$$version" \
 		|| { echo "HEAD is not the release tag $$version"; exit 1; }; \
 	test -z "$$(git status --porcelain)" || { echo "The working tree has changes"; exit 1; }; \
 	set -x; \
-	docker buildx build $(RELEASE_FLAGS) --build-arg VERSION=$$version \
+	docker buildx build $$flags --build-arg VERSION=$$version \
 		--file deployer/Dockerfile --tag $(REGISTRY)/deployer:$$version --tag $(REGISTRY)/deployer:$$track .; \
-	docker buildx build $(RELEASE_FLAGS) \
+	docker buildx build $$flags \
 		--file deployer/root/Dockerfile --tag $(REGISTRY):$$version --tag $(REGISTRY):$$track .; \
 	set +x; \
 	for image in $(REGISTRY)/deployer:$$version $(REGISTRY)/deployer:$$track $(REGISTRY):$$version $(REGISTRY):$$track; do \
