@@ -58,7 +58,7 @@ Every pull request runs `make test`. When the repo has a Google login set up for
 
 ## Release images
 
-Each release pushes two images to `us-docker.pkg.dev/spacelift-public/spacelift-gcp-kubernetes-byol`: the deployer (`/deployer`) and the image at the root of the repository, which Google Cloud Marketplace expects for every Kubernetes app. Both get two tags, the track and the version (`7.4` and `7.4.0`), and the product's service name annotation in the manifest. Push them from a clean checkout of the release tag:
+Each release pushes two images to the listing's repository, `us-docker.pkg.dev/spacelift-public/spacelift-gcp-kubernetes-byol/spacelift-gcp-kubernetes-byol` (the Artifact Registry repository, then the product): the deployer (`/deployer`) and the image at the root of the listing's repository, which Google Cloud Marketplace expects for every Kubernetes app. Both get two tags, the track and the version (`7.4` and `7.4.0`), and the product's service name annotation in the manifest. Push them from a clean checkout of the release tag:
 
 ```shell
 git checkout 7.4.0
