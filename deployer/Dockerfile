@@ -6,7 +6,7 @@
 
 # Google's Helm deployer base image: Google's helper scripts, kubectl, Python.
 # Pinned by tag and digest, because Google moves `latest` often.
-FROM gcr.io/cloud-marketplace-tools/k8s/deployer_helm:13.0.17@sha256:e2f38bc77f3ab3ce8da9d7e2befe793210c8bf2ea4e8a8ce1a5cd3d55db3d008
+FROM gcr.io/cloud-marketplace-tools/k8s/deployer_helm:13.0.22@sha256:6ce4249be17d18ee9cb7510694cf95a058e9cc3ff0bff935cae367e395f43897
 
 # The base image installs the newest Helm release at build time. Replace it
 # with a pinned, checksum-verified version.
